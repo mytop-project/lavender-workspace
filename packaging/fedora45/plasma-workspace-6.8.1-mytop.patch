@@ -1,3 +1,142 @@
+diff --git a/applets/kicker/CMakeLists.txt b/applets/kicker/CMakeLists.txt
+index b579d7b..0d30b43 100644
+--- a/applets/kicker/CMakeLists.txt
++++ b/applets/kicker/CMakeLists.txt
+@@ -59,6 +59,7 @@ target_link_libraries(kickerplugin PRIVATE
+                       Qt::Core
+                       Qt::Qml
+                       Qt::Quick
++                      Qt::WaylandClient
+                       Plasma::Activities
+                       Plasma::ActivitiesStats
+                       KF6::ConfigCore
+@@ -81,6 +82,7 @@ qt_generate_wayland_protocol_client_sources(kickerplugin
+     PRIVATE_CODE
+     FILES
+         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++        "${CMAKE_CURRENT_SOURCE_DIR}/mytop-shell-lock-v1.xml"
+ )
+ 
+ if (${HAVE_APPSTREAMQT})
+diff --git a/applets/kicker/mytop-shell-lock-v1.xml b/applets/kicker/mytop-shell-lock-v1.xml
+new file mode 100644
+index 0000000..ba492e7
+--- /dev/null
++++ b/applets/kicker/mytop-shell-lock-v1.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="mytop_shell_lock_v1">
++  <interface name="mytop_shell_lock_v1" version="1">
++    <description summary="request a lock from the compositor's private desktop shell">
++      The compositor owns authentication and handles the request with its configured
++      session locker. This interface is available only on the private desktop
++      connection. It provides no access to lock surfaces or unlock operations.
++    </description>
++    <request name="lock">
++      <description summary="lock the native session"/>
++    </request>
++  </interface>
++</protocol>
+diff --git a/applets/kicker/systementry.cpp b/applets/kicker/systementry.cpp
+index 892f4fa..088552a 100644
+--- a/applets/kicker/systementry.cpp
++++ b/applets/kicker/systementry.cpp
+@@ -6,16 +6,54 @@
+ 
+ #include "systementry.h"
+ 
++#include <QCoreApplication>
+ #include <QDBusConnection>
+ #include <QDBusInterface>
+ #include <QDBusPendingCall>
++#include <QtWaylandClient/QWaylandClientExtensionTemplate>
+ 
+ #include <KAuthorized>
+ #include <KConfigGroup>
+ #include <KLocalizedString>
+ #include <KSharedConfig>
++#include <KWindowSystem>
+ #include <sessionmanagement.h>
+ 
++#include "qwayland-mytop-shell-lock-v1.h"
++
++namespace
++{
++
++bool isMytopNativeSession()
++{
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-plasma");
++}
++
++class MytopShellLock : public QWaylandClientExtensionTemplate<MytopShellLock>, public QtWayland::mytop_shell_lock_v1
++{
++    Q_OBJECT
++
++public:
++    MytopShellLock()
++        : QWaylandClientExtensionTemplate(1)
++    {
++        setParent(QCoreApplication::instance());
++        initialize();
++    }
++};
++
++MytopShellLock *mytopShellLock()
++{
++    if (!KWindowSystem::isPlatformWayland()) {
++        return nullptr;
++    }
++    // Use plasmashell's existing Qt Wayland connection, which may carry the private Mytop globals.
++    static auto *const extension = new MytopShellLock;
++    return extension;
++}
++
++}
++
+ int SystemEntry::s_instanceCount = 0;
+ SessionManagement *SystemEntry::s_sessionManagement = nullptr;
+ 
+@@ -84,8 +122,15 @@ void SystemEntry::refresh()
+ 
+     switch (m_action) {
+     case LockSession: {
+-        valid = s_sessionManagement->canLock();
+-        QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh);
++        if (isMytopNativeSession()) {
++            if (auto *extension = mytopShellLock()) {
++                valid = extension->isActive();
++                QObject::connect(extension, &QWaylandClientExtension::activeChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
++            }
++        } else {
++            valid = s_sessionManagement->canLock();
++            QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
++        }
+         break;
+     }
+     case LogoutSession: {
+@@ -320,7 +365,15 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
+ 
+     switch (m_action) {
+     case LockSession:
+-        s_sessionManagement->lock();
++        if (isMytopNativeSession()) {
++            auto *extension = mytopShellLock();
++            if (!extension || !extension->isActive()) {
++                return false;
++            }
++            extension->lock();
++        } else {
++            s_sessionManagement->lock();
++        }
+         break;
+     case LogoutSession:
+         s_sessionManagement->requestLogout();
+@@ -351,3 +404,5 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
+ }
+ 
+ #include "moc_systementry.cpp"
++
++#include "systementry.moc"
 diff --git a/libkworkspace/sessionmanagement.cpp b/libkworkspace/sessionmanagement.cpp
 index 248147f..81a2b1e 100644
 --- a/libkworkspace/sessionmanagement.cpp
