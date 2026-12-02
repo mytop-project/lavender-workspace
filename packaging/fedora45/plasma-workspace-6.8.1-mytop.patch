@@ -1466,3 +1466,75 @@ diff --git a/shell/dbus/org.kde.PlasmaShell.xml b/shell/dbus/org.kde.PlasmaShell
 +        <arg name="screenName" type="s" direction="in"/>
      </method>
 
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -211,7 +211,7 @@
+     QString evaluateScript(const QString &string);
+     void setWallpaper(const QString &wallpaperPlugin, const QVariantMap &parameters, uint screenNum = 0);
+     void activateLauncherMenu();
+-    void activateLauncherMenuOnOutput(const QString &screenName);
++    bool activateLauncherMenuOnOutput(const QString &screenName);
+     QRgb color() const;
+ 
+     QByteArray dumpCurrentLayoutJS() const;
+@@ -290,7 +290,7 @@
+     void setupWaylandIntegration();
+     void executeSetupPlasmoidScript(Plasma::Containment *containment, Plasma::Applet *applet);
+     void checkAllDesktopsUiReady();
+-    void activateLauncherMenu(const QString &screenName);
++    bool activateLauncherMenu(const QString &screenName);
+ 
+     void setupLookAndFeel();
+     void handleColorRequestedFromDBus(const QDBusMessage &msg);
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -3065,14 +3065,12 @@
+     });
+ }
+ 
+-void ShellCorona::activateLauncherMenuOnOutput(const QString &screenName)
+-{
+-    if (inMytopSession()) {
+-        activateLauncherMenu(screenName);
+-    }
+-}
+-
+-void ShellCorona::activateLauncherMenu(const QString &screenName)
++bool ShellCorona::activateLauncherMenuOnOutput(const QString &screenName)
++{
++    return inMytopSession() && activateLauncherMenu(screenName);
++}
++
++bool ShellCorona::activateLauncherMenu(const QString &screenName)
+ {
+     auto activateLauncher = [](Plasma::Applet *applet) -> bool {
+         const auto provides = applet->pluginMetaData().value(u"X-Plasma-Provides", QStringList());
+@@ -3104,13 +3102,14 @@
+         const auto applets = cont->applets();
+         for (auto applet : applets) {
+             if (activateLauncher(applet)) {
+-                return;
++                return true;
+             }
+         }
+         if (activateLauncher(cont)) {
+-            return;
+-        }
+-    }
++            return true;
++        }
++    }
++    return false;
+ }
+ 
+ QString ShellCorona::defaultShell()
+--- a/shell/dbus/org.kde.PlasmaShell.xml
++++ b/shell/dbus/org.kde.PlasmaShell.xml
+@@ -35,6 +35,7 @@
+     </method>
+     <method name="activateLauncherMenuOnOutput">
+         <arg name="screenName" type="s" direction="in"/>
++        <arg name="activated" type="b" direction="out"/>
+     </method>
+ 
+     <method name="wallpaper">
