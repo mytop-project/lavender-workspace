@@ -27,6 +27,12 @@ adapters are built, so the Mytop login can select the private connection.
 The source patch carries commits `a27798d`, `a7c4f5e`, `977661e`,
 `f5eb342`, `16260e9`, `31b265f` and `fc2e6c9` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
 source's Wayland-only model selection and Qt-generated private protocol
-code. The source patch and spec delta reapplied with zero fuzz. The
-resulting source tree was `ee3d723bcaba4378107da98aa9c993f748029c01`.
+code. It also backports the Plasma application menu's Lock action from
+`deb7ef7`. The native action requires compositor commit `21a0267`, a
+configured locker and the launcher's private Plasma adapters. Use
+**Super+Escape** when the private Lock capability is unavailable. Stock
+Plasma continues to use its screen-lock service.
+
+The source patch and spec delta reapplied with zero fuzz. The
+resulting source tree is `7791b1aaaeeb48670b7011cb9e9097a1645d496a`.
 Package builds and runtime verification remain pending.
