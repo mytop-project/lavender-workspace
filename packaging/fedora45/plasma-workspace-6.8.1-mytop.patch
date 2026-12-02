@@ -1417,9 +1417,10 @@ index fe6cef5..e1e70eb 100644
       * Execute any update script
 --- a/shell/main.cpp
 +++ b/shell/main.cpp
-@@ -163,2 +163,6 @@
+@@ -163,2 +163,7 @@
 +    if (mytopSession) {
-+        aboutData.setDisplayName(i18n("Lavender"));
++        const bool mytopMobile = qEnvironmentVariable("MYTOP_PLASMA_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
++        aboutData.setDisplayName(mytopMobile ? i18n("Lilac") : i18n("Lavender"));
 +        aboutData.setShortDescription(i18n("Part of Onii Rainbow by Onii Mediaworks. Based on KDE Plasma."));
 +    }
      KAboutData::setApplicationData(aboutData);
