@@ -1295,13 +1295,13 @@ index fe6cef5..e1e70eb 100644
 +            panel.floating = false;
 +            panel.hiding = "none";
 +            panel.lengthMode = "fill";
-+            if (screen === 0) {
-+                const launcher = panel.addWidget("org.kde.plasma.kickoff");
-+                if (launcher) {
-+                    launcher.currentConfigGroup = ["General"];
-+                    launcher.writeConfig("icon", "mytop-preview");
-+                }
++            // Each panel needs a launcher for the compositor's output-specific shortcut.
++            const launcher = panel.addWidget("org.kde.plasma.kickoff");
++            if (launcher) {
++                launcher.currentConfigGroup = ["General"];
++                launcher.writeConfig("icon", "mytop-preview");
 +            }
++
 +            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
 +            if (tasks) {
 +                tasks.currentConfigGroup = ["General"];
