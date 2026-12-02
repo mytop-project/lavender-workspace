@@ -1431,3 +1431,38 @@ index fe6cef5..e1e70eb 100644
 +    }
      KAboutData::setApplicationData(aboutData);
      KCrash::initialize();
+diff --git a/shell/shellcorona.h b/shell/shellcorona.h
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -212,4 +212,5 @@
+     void setWallpaper(const QString &wallpaperPlugin, const QVariantMap &parameters, uint screenNum = 0);
+     void activateLauncherMenu();
++    void activateLauncherMenuOnOutput(const QString &screenName);
+     QRgb color() const;
+
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -3053,4 +3053,11 @@
+ }
+
++void ShellCorona::activateLauncherMenuOnOutput(const QString &screenName)
++{
++    if (inMytopSession()) {
++        activateLauncherMenu(screenName);
++    }
++}
++
+ void ShellCorona::activateLauncherMenu(const QString &screenName)
+ {
+diff --git a/shell/dbus/org.kde.PlasmaShell.xml b/shell/dbus/org.kde.PlasmaShell.xml
+--- a/shell/dbus/org.kde.PlasmaShell.xml
++++ b/shell/dbus/org.kde.PlasmaShell.xml
+@@ -33,4 +33,7 @@
+     </method>
+     <method name="activateLauncherMenu">
++    </method>
++    <method name="activateLauncherMenuOnOutput">
++        <arg name="screenName" type="s" direction="in"/>
+     </method>
+
