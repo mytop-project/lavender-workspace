@@ -22,9 +22,9 @@ Fedora pins some of their dependencies to the full release. Use the
 for the mobile shell. The specs preserve Fedora's KWin package dependencies.
 The native Mytop session starts the Mytop compositor and Plasma Shell.
 
-The source patch carries commits `a27798d`, `a7c4f5e`, `977661e` and
-`f5eb342` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
+The source patch carries commits `a27798d`, `a7c4f5e`, `977661e`,
+`f5eb342` and `16260e9` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
 source's Wayland-only model selection and Qt-generated private protocol
 code. The source patch and spec delta reapplied with zero fuzz. The
-resulting source tree was `23e94c1b8d647b7405d2906c26664182d0d22c74`.
+resulting source tree was `2305627e2f59dbaddcdcd85d93bbbf4319142641`.
 Package builds and runtime verification remain pending.
