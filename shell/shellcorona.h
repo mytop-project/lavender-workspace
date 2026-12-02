@@ -237,6 +237,7 @@ protected Q_SLOTS:
      * Loads the default (system wide) layout for this user
      **/
     void loadDefaultLayout() override;
+    void extendMytopPanelLayout();
 
     /**
      * Execute any update script

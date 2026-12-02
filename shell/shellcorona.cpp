@@ -836,6 +836,7 @@ void ShellCorona::load()
             addOutput(screen);
         }
     }
+    extendMytopPanelLayout();
     connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::handleScreenOrderChanged, Qt::UniqueConnection);
     connect(m_screenPool, &ScreenPool::screenRemoved, this, &ShellCorona::handleScreenRemoved, Qt::UniqueConnection);
 
@@ -1073,6 +1074,37 @@ void ShellCorona::slotCyclePanelFocus()
     }
 }
 
+#if USE_SCRIPTING
+static QString mytopPanelLayout(int firstScreen)
+{
+    return uR"(
+        for (let screen = %1; screen < screenCount; ++screen) {
+            if (panels().some(panel => panel.screen === screen)) {
+                continue;
+            }
+            const panel = new Panel;
+            panel.screen = screen;
+            panel.location = "bottom";
+            panel.floating = false;
+            panel.hiding = "none";
+            panel.lengthMode = "fill";
+            if (screen === 0) {
+                panel.addWidget("org.kde.plasma.kickoff");
+            }
+            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
+            if (tasks) {
+                tasks.currentConfigGroup = ["General"];
+                tasks.writeConfig("showOnlyCurrentScreen", true);
+            }
+            if (screen === 0) {
+                panel.addWidget("org.kde.plasma.systemtray");
+                panel.addWidget("org.kde.plasma.digitalclock");
+            }
+        }
+    )"_s.arg(firstScreen);
+}
+#endif
+
 void ShellCorona::loadDefaultLayout()
 {
 #if USE_SCRIPTING
@@ -1113,28 +1145,7 @@ void ShellCorona::loadDefaultLayout()
     if (mytopDesktop) {
         script = u"mytop-desktop-layout"_s;
         // ScreenPool lists the primary output first.
-        code = uR"(
-            for (let screen = 0; screen < screenCount; ++screen) {
-                const panel = new Panel;
-                panel.screen = screen;
-                panel.location = "bottom";
-                panel.floating = false;
-                panel.hiding = "none";
-                panel.lengthMode = "fill";
-                if (screen === 0) {
-                    panel.addWidget("org.kde.plasma.kickoff");
-                }
-                const tasks = panel.addWidget("org.kde.plasma.taskmanager");
-                if (tasks) {
-                    tasks.currentConfigGroup = ["General"];
-                    tasks.writeConfig("showOnlyCurrentScreen", true);
-                }
-                if (screen === 0) {
-                    panel.addWidget("org.kde.plasma.systemtray");
-                    panel.addWidget("org.kde.plasma.digitalclock");
-                }
-            }
-        )"_s;
+        code = mytopPanelLayout(0);
     } else {
         script = m_testModeLayout;
         if (script.isEmpty()) {
@@ -1171,10 +1182,38 @@ void ShellCorona::loadDefaultLayout()
         });
         if (!scriptEngine.evaluateScript(code, script)) {
             qCWarning(PLASMASHELL) << "failed to initialize layout properly:" << script;
+        } else if (mytopDesktop) {
+            KConfigGroup(config(), u"MytopPanelLayout"_s).writeEntry("InitializedScreens", int(screens.size()));
+            requestConfigSync();
         }
     }
 #endif
     Q_EMIT startupCompleted();
+}
+
+void ShellCorona::extendMytopPanelLayout()
+{
+#if USE_SCRIPTING
+    if (!inMytopSession() || shell() != u"org.kde.plasma.desktop"_s || config()->isImmutable()) {
+        return;
+    }
+    KConfigGroup group(config(), u"MytopPanelLayout"_s);
+    const int initialized = group.readEntry("InitializedScreens", 0);
+    const int connected = int(m_screenPool->screenOrder().size());
+    // Only extend layouts that Mytop initialized. A reconnect or a deliberate
+    // panel removal must not regenerate an existing screen's default panel.
+    if (initialized <= 0 || connected <= initialized) {
+        return;
+    }
+
+    WorkspaceScripting::ScriptEngine scriptEngine(this);
+    if (scriptEngine.evaluateScript(mytopPanelLayout(initialized), u"mytop-new-display-panels"_s)) {
+        group.writeEntry("InitializedScreens", connected);
+        requestConfigSync();
+    } else {
+        qCWarning(PLASMASHELL) << "Failed to create Mytop panels for newly available displays";
+    }
+#endif
 }
 
 void ShellCorona::processUpdateScripts()
@@ -1491,6 +1530,7 @@ void ShellCorona::handleScreenOrderChanged(QList<QScreen *> screens)
     }
 
     m_screenReorderInProgress = false;
+    extendMytopPanelLayout();
     Q_EMIT screenOrderChanged(screens);
 
     Q_ASSERT(m_desktopViewForScreen.count() == screens.count());
