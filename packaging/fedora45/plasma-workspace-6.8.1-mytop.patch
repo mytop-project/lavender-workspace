@@ -1275,7 +1275,7 @@ index fe6cef5..e1e70eb 100644
      connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::handleScreenOrderChanged, Qt::UniqueConnection);
      connect(m_screenPool, &ScreenPool::screenRemoved, this, &ShellCorona::handleScreenRemoved, Qt::UniqueConnection);
  
-@@ -1091,6 +1092,37 @@
+@@ -1091,6 +1092,41 @@
      }
  }
  
@@ -1294,7 +1294,11 @@ index fe6cef5..e1e70eb 100644
 +            panel.hiding = "none";
 +            panel.lengthMode = "fill";
 +            if (screen === 0) {
-+                panel.addWidget("org.kde.plasma.kickoff");
++                const launcher = panel.addWidget("org.kde.plasma.kickoff");
++                if (launcher) {
++                    launcher.currentConfigGroup = ["General"];
++                    launcher.writeConfig("icon", "mytop-preview");
++                }
 +            }
 +            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
 +            if (tasks) {
@@ -1313,7 +1317,7 @@ index fe6cef5..e1e70eb 100644
  void ShellCorona::loadDefaultLayout()
  {
  #if USE_SCRIPTING
-@@ -1131,28 +1163,7 @@
+@@ -1131,28 +1167,7 @@
      if (mytopDesktop) {
          script = u"mytop-desktop-layout"_s;
          // ScreenPool lists the primary output first.
@@ -1343,7 +1347,7 @@ index fe6cef5..e1e70eb 100644
      } else {
          script = m_testModeLayout;
          if (script.isEmpty()) {
-@@ -1189,12 +1200,40 @@
+@@ -1189,12 +1204,40 @@
          });
          if (!scriptEngine.evaluateScript(code, script)) {
              qCWarning(PLASMASHELL) << "failed to initialize layout properly:" << script;
@@ -1384,7 +1388,7 @@ index fe6cef5..e1e70eb 100644
  void ShellCorona::processUpdateScripts()
  {
  #if USE_SCRIPTING
-@@ -1501,6 +1540,7 @@
+@@ -1501,6 +1544,7 @@
      }
  
      m_screenReorderInProgress = false;
