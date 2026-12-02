@@ -1363,11 +1363,11 @@ index fe6cef5..e1e70eb 100644
 +        return;
 +    }
 +    KConfigGroup group(config(), u"MytopPanelLayout"_s);
-+    const int initialized = group.readEntry("InitializedScreens", 0);
++    const int initialized = group.readEntry("InitializedScreens", -1);
 +    const int connected = int(m_screenPool->screenOrder().size());
 +    // Only extend layouts that Mytop initialized. A reconnect or a deliberate
 +    // panel removal must not regenerate an existing screen's default panel.
-+    if (initialized <= 0 || connected <= initialized) {
++    if (initialized < 0 || connected <= initialized) {
 +        return;
 +    }
 +
