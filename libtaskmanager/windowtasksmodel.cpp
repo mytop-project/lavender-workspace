@@ -17,6 +17,10 @@
 
 namespace TaskManager
 {
+#if defined(MYTOP_WLR_TASKS)
+Q_DECL_HIDDEN AbstractTasksModel *createMytopWindowTasksModel();
+#endif
+
 class Q_DECL_HIDDEN WindowTasksModel::Private
 {
 public:
@@ -53,7 +57,14 @@ WindowTasksModel::Private::~Private()
 void WindowTasksModel::Private::initSourceTasksModel()
 {
     if (!sourceTasksModel && KWindowSystem::isPlatformWayland()) {
-        sourceTasksModel = new WaylandTasksModel();
+#if defined(MYTOP_WLR_TASKS)
+        if (qEnvironmentVariableIntValue("MYTOP_PLASMA_WLR_TASKS") == 1) {
+            sourceTasksModel = createMytopWindowTasksModel();
+        } else
+#endif
+        {
+            sourceTasksModel = new WaylandTasksModel();
+        }
     }
 
 #if HAVE_X11

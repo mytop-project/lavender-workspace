@@ -52,6 +52,15 @@ if(MYTOP_EXT_WORKSPACE)
     set(mytop_workspace_protocol ${WaylandProtocols_DATADIR}/staging/ext-workspace/ext-workspace-v1.xml)
     target_compile_definitions(taskmanager PRIVATE MYTOP_EXT_WORKSPACE)
 endif()
+set(MYTOP_WLR_PROTOCOLS_DIR "" CACHE PATH "Directory containing wlr-foreign-toplevel-management-unstable-v1.xml")
+if(MYTOP_WLR_PROTOCOLS_DIR)
+    set(mytop_toplevel_protocol "${MYTOP_WLR_PROTOCOLS_DIR}/wlr-foreign-toplevel-management-unstable-v1.xml")
+    if(NOT EXISTS "${mytop_toplevel_protocol}")
+        message(FATAL_ERROR "Mytop task model protocol not found at ${mytop_toplevel_protocol}")
+    endif()
+    target_sources(taskmanager PRIVATE mytopwindowtasksmodel.cpp)
+    target_compile_definitions(taskmanager PRIVATE MYTOP_WLR_TASKS)
+endif()
 qt6_generate_wayland_protocol_client_sources(taskmanager
     ${private_code_option}
     FILES
@@ -59,6 +68,7 @@ qt6_generate_wayland_protocol_client_sources(taskmanager
         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
         ${mytop_workspace_protocol}
+        ${mytop_toplevel_protocol}
 )
 
 generate_export_header(taskmanager)
