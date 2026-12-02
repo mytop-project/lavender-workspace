@@ -1,0 +1,84 @@
+name: Fedora Plasma preview RPMs
+on:
+  push:
+    branches: [unstable]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fedora-plasma-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WORKSPACE_PACKAGING_REV: 75f852a300b88609e86005509f491e58c761eef0
+  MOBILE_PACKAGING_REV: 500e70e35bdf65600d8dd213cdb4e5977db83998
+
+jobs:
+  rpm:
+    if: github.ref == 'refs/heads/unstable'
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    timeout-minutes: 120
+    steps:
+      - name: Install Fedora packaging tools
+        run: |
+          dnf -y install git gcc gcc-c++ make redhat-rpm-config rpm-build \
+            createrepo_c curl cpio patch tar gzip xz findutils diffutils \
+            'dnf5-command(builddep)'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: workflow
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/plasma-workspace
+          ref: ${{ env.WORKSPACE_PACKAGING_REV }}
+          persist-credentials: false
+          path: workspace-packaging
+          sparse-checkout: packaging/fedora45
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/plasma-mobile
+          ref: ${{ env.MOBILE_PACKAGING_REV }}
+          persist-credentials: false
+          path: mobile-packaging
+          sparse-checkout: packaging/fedora45
+      - name: Build and check the Fedora 45 preview packages
+        shell: bash
+        run: |
+          bash workflow/packaging/fedora45/build-preview-rpms.sh \
+            "$PWD/workspace-packaging" "$PWD/mobile-packaging" "$PWD/repository"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          path: repository/
+          if-no-files-found: error
+
+  publish:
+    needs: rpm
+    if: github.ref == 'refs/heads/unstable'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          path: site/unstable/45/x86_64
+      - name: Install the opt-in repository file
+        run: cp packaging/fedora45/mytop-plasma-preview.repo site/
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: site
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        id: deployment
