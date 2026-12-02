@@ -837,7 +837,7 @@ index 4fcdd37..5faed31 100644
  
      q->setSourceModel(sourceTasksModel);
 diff --git a/shell/main.cpp b/shell/main.cpp
-index d756dab..08f37b1 100644
+index d756dab..bb90f2e 100644
 --- a/shell/main.cpp
 +++ b/shell/main.cpp
 @@ -14,6 +14,7 @@
@@ -848,7 +848,7 @@ index d756dab..08f37b1 100644
  #include <QApplication>
  #include <QCommandLineParser>
  #include <QDBusConnection>
-@@ -23,10 +24,13 @@
+@@ -23,12 +24,16 @@
  #include <QDir>
  #include <QLoggingCategory>
  #include <QMessageBox>
@@ -861,8 +861,23 @@ index d756dab..08f37b1 100644
 +#include <QVariant>
  
  #include <KAboutData>
++#include <KConfig>
  #include <KCrash>
-@@ -119,6 +123,31 @@ int main(int argc, char *argv[])
+ #include <KDBusService>
+ #include <KLocalizedString>
+@@ -103,6 +108,11 @@ int main(int argc, char *argv[])
+     // The gains are minimal, disable until it's fixed.
+     QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
+ 
++    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
++    if (mytopSession) {
++        KConfig::setMainConfigName(QStringLiteral("mytop-env-plasmashellrc"));
++    }
++
+     QApplication app(argc, argv);
+ 
+     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
+@@ -119,6 +129,31 @@ int main(int argc, char *argv[])
  
      KLocalizedString::setApplicationDomain(QByteArrayLiteral("plasmashell"));
  
@@ -871,7 +886,7 @@ index d756dab..08f37b1 100644
 +    QAction quitMytopSession;
 +    QAction confirmMytopLogout;
 +    QPointer<QMessageBox> mytopLogoutPrompt;
-+    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
++    if (mytopSession) {
 +        app.setProperty("_mytop_session_logout", QVariant::fromValue<QObject *>(&quitMytopSession));
 +        app.setProperty("_mytop_session_confirm_logout", QVariant::fromValue<QObject *>(&confirmMytopLogout));
 +        QObject::connect(&quitMytopSession, &QAction::triggered, &app, &QCoreApplication::quit);
@@ -894,11 +909,172 @@ index d756dab..08f37b1 100644
      // The executable's path is added to the library/plugin paths.
      // This does not make much sense for plasmashell.
      app.removeLibraryPath(QCoreApplication::applicationDirPath());
+@@ -187,7 +222,7 @@ int main(int argc, char *argv[])
+         // Tells libnotificationmanager that we're the only true application that may own notification and job progress services
+         qApp->setProperty("_plasma_dbus_master", true);
+ 
+-        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app]() {
++        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app, mytopSession]() {
+             // scene graphs errors come from a thread
+             // even though we process them in the main thread, app.exit could still process these events
+             static bool s_multipleInvokations = false;
+@@ -199,7 +234,11 @@ int main(int argc, char *argv[])
+             qCritical("Open GL context could not be created");
+             auto configGroup = KSharedConfig::openConfig()->group(QStringLiteral("QtQuickRendererSettings"));
+             if (configGroup.readEntry("SceneGraphBackend") != QLatin1String("software")) {
+-                configGroup.writeEntry("SceneGraphBackend", "software", KConfigBase::Global | KConfigBase::Persistent);
++                auto writeFlags = KConfigBase::WriteConfigFlags(KConfigBase::Persistent);
++                if (!mytopSession) {
++                    writeFlags |= KConfigBase::Global;
++                }
++                configGroup.writeEntry("SceneGraphBackend", "software", writeFlags);
+                 configGroup.sync();
+                 QProcess::startDetached(QStringLiteral("plasmashell"), app.arguments());
+             } else {
+diff --git a/shell/shellcontainmentconfig.cpp b/shell/shellcontainmentconfig.cpp
+index 5bc79a9..d1e657c 100644
+--- a/shell/shellcontainmentconfig.cpp
++++ b/shell/shellcontainmentconfig.cpp
+@@ -434,7 +434,7 @@ QString ShellContainmentModel::containmentPreview(Plasma::Containment *containme
+     m_corona->grabContainmentPreview(containment);
+ 
+     // If not found, try to understand the configured wallpaper for the containment, assuming is using the Image plugin
+-    KSharedConfig::Ptr conf = KSharedConfig::openConfig(QLatin1String("plasma-") + m_corona->shell() + QLatin1String("-appletsrc"), KConfig::SimpleConfig);
++    KSharedConfig::Ptr conf = KSharedConfig::openConfig(m_corona->layoutConfigFileName(), KConfig::SimpleConfig);
+     KConfigGroup containmentsGroup(conf, u"Containments"_s);
+     KConfigGroup config = containmentsGroup.group(QString::number(containment->id()));
+     auto wallpaperPlugin = config.readEntry("wallpaperplugin");
 diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
-index 5d60c5f..ffb4ca1 100644
+index 5d60c5f..7d08473 100644
 --- a/shell/shellcorona.cpp
 +++ b/shell/shellcorona.cpp
-@@ -2930,6 +2930,13 @@ void ShellCorona::updateStruts()
+@@ -82,6 +82,11 @@ using namespace Qt::StringLiterals;
+ 
+ static const int s_configSyncDelay = 10000; // 10 seconds
+ 
++static bool inMytopSession()
++{
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
++}
++
+ Q_DECLARE_METATYPE(QColor)
+ 
+ QDBusArgument &operator<<(QDBusArgument &argument, const QColor &color)
+@@ -681,7 +686,7 @@ void ShellCorona::loadLookAndFeelDefaultLayout(const QString &packageName)
+         return;
+     }
+ 
+-    KSharedConfig::Ptr conf = KSharedConfig::openConfig(QLatin1String("plasma-") + m_shell + QLatin1String("-appletsrc"), KConfig::SimpleConfig);
++    KSharedConfig::Ptr conf = KSharedConfig::openConfig(layoutConfigFileName(), KConfig::SimpleConfig);
+ 
+     m_lookAndFeelPackage.setPath(packageName);
+ 
+@@ -788,10 +793,18 @@ void ShellCorona::load()
+         return;
+     }
+ 
++    if (inMytopSession() && m_shell == u"org.kde.plasma.desktop"_s) {
++        // A Wayland session can start before Qt has received a usable output.
++        if (m_screenPool->screenOrder().isEmpty()) {
++            connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::load, Qt::UniqueConnection);
++            return;
++        }
++    }
++    disconnect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::load);
+     disconnect(m_activityController, &KActivities::Controller::serviceStatusChanged, this, &ShellCorona::load);
+ 
+     // TODO: a kconf_update script is needed
+-    QString configFileName(u"plasma-" + m_shell + u"-appletsrc");
++    const QString configFileName = layoutConfigFileName();
+ 
+     // Make sure all containments have screen numbers starting from 0 and are sequential
+     sanitizeScreenLayout(configFileName);
+@@ -1009,6 +1022,12 @@ void ShellCorona::destroyDesktopsAndPanels()
+     m_waitingPanels.clear();
+ }
+ 
++QString ShellCorona::layoutConfigFileName() const
++{
++    const QString prefix = inMytopSession() ? u"mytop-"_s : u"plasma-"_s;
++    return prefix + m_shell + u"-appletsrc";
++}
++
+ KSharedConfig::Ptr ShellCorona::applicationConfig()
+ {
+     return KSharedConfig::openConfig();
+@@ -1075,8 +1094,11 @@ void ShellCorona::slotCyclePanelFocus()
+ void ShellCorona::loadDefaultLayout()
+ {
+ #if USE_SCRIPTING
+-    // pre-startup scripts
+-    QString script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-prelayout.js"));
++    const bool mytopDesktop = inMytopSession() && shell() == u"org.kde.plasma.desktop"_s && m_testModeLayout.isEmpty();
++    QString script;
++    if (!mytopDesktop) {
++        script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-prelayout.js"));
++    }
+     if (!script.isEmpty()) {
+         QFile file(script);
+         if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+@@ -1105,18 +1127,48 @@ void ShellCorona::loadDefaultLayout()
+         addOutput(screen);
+     }
+ 
+-    script = m_testModeLayout;
++    QString code;
++    if (mytopDesktop) {
++        script = u"mytop-desktop-layout"_s;
++        // ScreenPool lists the primary output first.
++        code = uR"(
++            for (let screen = 0; screen < screenCount; ++screen) {
++                const panel = new Panel;
++                panel.screen = screen;
++                panel.location = "bottom";
++                panel.floating = false;
++                panel.hiding = "none";
++                panel.lengthMode = "fill";
++                if (screen === 0) {
++                    panel.addWidget("org.kde.plasma.kickoff");
++                }
++                const tasks = panel.addWidget("org.kde.plasma.taskmanager");
++                if (tasks) {
++                    tasks.currentConfigGroup = ["General"];
++                    tasks.writeConfig("showOnlyCurrentScreen", true);
++                }
++                if (screen === 0) {
++                    panel.addWidget("org.kde.plasma.systemtray");
++                    panel.addWidget("org.kde.plasma.digitalclock");
++                }
++            }
++        )"_s;
++    } else {
++        script = m_testModeLayout;
++        if (script.isEmpty()) {
++            script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-layout.js"));
++        }
++        if (script.isEmpty()) {
++            script = kPackage().filePath("defaultlayout");
++        }
+ 
+-    if (script.isEmpty()) {
+-        script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-layout.js"));
+-    }
+-    if (script.isEmpty()) {
+-        script = kPackage().filePath("defaultlayout");
++        QFile file(script);
++        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
++            code = QString::fromLocal8Bit(file.readAll());
++        }
+     }
+ 
+-    QFile file(script);
+-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+-        QString code = QString::fromLocal8Bit(file.readAll());
++    if (!code.isNull()) {
+         qCDebug(PLASMASHELL) << "evaluating startup script:" << script;
+ 
+         // We need to know which activities are here in order for
+@@ -2930,6 +2982,13 @@ void ShellCorona::updateStruts()
  
  void ShellCorona::activateLauncherMenu()
  {
@@ -912,3 +1088,25 @@ index 5d60c5f..ffb4ca1 100644
      auto message = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
      auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message));
      connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+@@ -2987,6 +3046,9 @@ void ShellCorona::activateLauncherMenu(const QString &screenName)
+ 
+ QString ShellCorona::defaultShell()
+ {
++    if (inMytopSession()) {
++        return qEnvironmentVariable("PLASMA_DEFAULT_SHELL", u"org.kde.plasma.desktop"_s);
++    }
+     KSharedConfig::Ptr startupConf = KSharedConfig::openConfig(QStringLiteral("plasmashellrc"));
+     KConfigGroup startupConfGroup(startupConf, u"Shell"_s);
+     const QString defaultValue = qEnvironmentVariable("PLASMA_DEFAULT_SHELL", u"org.kde.plasma.desktop"_s);
+diff --git a/shell/shellcorona.h b/shell/shellcorona.h
+index fe6cef5..e1e70eb 100644
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -69,6 +69,7 @@ public:
+      * Where to save global configuration that doesn't have anything to do with the scene (e.g. views)
+      */
+     KSharedConfig::Ptr applicationConfig();
++    QString layoutConfigFileName() const;
+ 
+     uint numScreens() const override;
+     Q_INVOKABLE QRect screenGeometry(uint id) const override;
