@@ -2,7 +2,7 @@
 
 The [Fedora preview workflow](../../.github/workflows/fedora-plasma-preview.yml)
 pins
-[Plasma Workspace](https://github.com/mytop-project/plasma-workspace/tree/1e81ca52958ebe8dc3d2e0432a0c9b817d7c47f4/packaging/fedora45)
+[Plasma Workspace](https://github.com/mytop-project/plasma-workspace/tree/f32375b040190d981ba50639566cf277fd4ddfdf/packaging/fedora45)
 and [Plasma Mobile](https://github.com/mytop-project/plasma-mobile/tree/2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e/packaging/fedora45).
 These Fedora 6.8.1 overlays include the source RPM checksums, patch
 provenance and the per-display task fixes. Workspace also includes the separate

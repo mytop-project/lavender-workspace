@@ -56,16 +56,17 @@ build_package plasma-workspace
 createrepo_c "$repository"
 
 # Resolve the Mobile build against the patched Workspace headers and libraries.
-dnf5 -y "${repo_options[@]}" install "$repository"/plasma-workspace-devel-6.8.1-3.mytop.1.fc45.*.rpm
+dnf5 -y "${repo_options[@]}" install "$repository"/plasma-workspace-devel-6.8.1-3.mytop.2.fc45.*.rpm
 stage_package plasma-mobile 1.fc45 \
     989fffa65480c6725f46639505bafe68e5c5ca15df17fde078c1853be207813a "$mobile_checkout"
 build_package plasma-mobile
 createrepo_c --update "$repository"
 
 dnf5 -y --refresh "${repo_options[@]}" install \
-    "$repository"/plasma-workspace-6.8.1-3.mytop.1.fc45.*.rpm \
+    "$repository"/plasma-workspace-6.8.1-3.mytop.2.fc45.*.rpm \
     "$repository"/plasma-mobile-6.8.1-1.mytop.1.fc45.*.rpm
 test -x /usr/bin/plasmashell
+test -r /usr/bin/plasmashell.mytop-adapters-v1
 test -d /usr/share/plasma/shells/org.kde.plasma.mobileshell
 rpm -q plasma-workspace plasma-mobile libkworkspace6
 
