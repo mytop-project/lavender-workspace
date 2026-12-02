@@ -675,7 +675,7 @@ index adc5dc3..ace6640 100644
      // Connect to navigationWrappingAroundChanged signal
      const bool connection = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
                                                                    QStringLiteral("/VirtualDesktopManager"),
-@@ -464,13 +470,255 @@ void VirtualDesktopInfo::WaylandPrivate::requestRemoveDesktop(quint32 position)
+@@ -464,13 +470,265 @@ void VirtualDesktopInfo::WaylandPrivate::requestRemoveDesktop(quint32 position)
      virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
  }
  
@@ -895,6 +895,16 @@ index adc5dc3..ace6640 100644
 +        return m_ids.isEmpty() ? 0 : 1;
 +    }
 +    void requestActivate(const QVariant &desktop) override
++    {
++        m_manager.requestActivate(desktop.toString());
++    }
++    // Plasma 6.8.4 asks for the current desktop and activation per screen. Mytop advertises one
++    // workspace group, so every screen shows the same desktop.
++    QVariant currentDesktopByScreenName(const QString &) const
++    {
++        return m_current;
++    }
++    void requestActivateOnScreen(const QVariant &desktop, const QString &)
 +    {
 +        m_manager.requestActivate(desktop.toString());
 +    }
