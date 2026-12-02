@@ -11,8 +11,10 @@
 
 #include <QDateTime>
 #include <QGuiApplication>
+#include <QScreen>
 #include <QUuid>
 #include <QWaylandClientExtension>
+#include <qpa/qplatformnativeinterface.h>
 
 #include <cstring>
 
@@ -39,6 +41,7 @@ public:
     struct Snapshot {
         QString title;
         QString appId;
+        QList<wl_output *> outputs;
         bool active = false;
         bool minimized = false;
         bool maximized = false;
@@ -66,6 +69,18 @@ protected:
     void zwlr_foreign_toplevel_handle_v1_app_id(const QString &appId) override
     {
         m_pending.appId = appId;
+    }
+
+    void zwlr_foreign_toplevel_handle_v1_output_enter(wl_output *output) override
+    {
+        if (!m_pending.outputs.contains(output)) {
+            m_pending.outputs.append(output);
+        }
+    }
+
+    void zwlr_foreign_toplevel_handle_v1_output_leave(wl_output *output) override
+    {
+        m_pending.outputs.removeAll(output);
     }
 
     void zwlr_foreign_toplevel_handle_v1_state(wl_array *states) override
@@ -217,6 +232,13 @@ public:
                 Q_EMIT dataChanged(index(0, 0), index(m_windows.size() - 1, 0), {VirtualDesktops, IsOnAllVirtualDesktops});
             }
         });
+        const auto refreshScreens = [this] {
+            if (!m_windows.isEmpty()) {
+                Q_EMIT dataChanged(index(0, 0), index(m_windows.size() - 1, 0), {ScreenGeometry});
+            }
+        };
+        connect(qGuiApp, &QGuiApplication::screenAdded, this, refreshScreens);
+        connect(qGuiApp, &QGuiApplication::screenRemoved, this, refreshScreens);
     }
 
     int rowCount(const QModelIndex &parent = {}) const override
@@ -276,6 +298,8 @@ public:
             return !m_workspace.currentDesktop().isValid();
         case LastActivated:
             return window->lastActivated;
+        case ScreenGeometry:
+            return screenGeometryFor(*window);
         default:
             return AbstractWindowTasksModel::data(index, role);
         }
@@ -324,6 +348,25 @@ public:
     }
 
 private:
+    static QRect screenGeometryFor(const MytopToplevel &window)
+    {
+        auto *native = QGuiApplication::platformNativeInterface();
+        if (!native) {
+            return {};
+        }
+        const auto screens = QGuiApplication::screens();
+        // Plasma's role holds one screen. Keep using the earliest matching
+        // output while a floating window spans more than one display.
+        for (auto *output : window.current.outputs) {
+            for (auto *screen : screens) {
+                if (native->nativeResourceForScreen("output", screen) == output) {
+                    return screen->geometry();
+                }
+            }
+        }
+        return {};
+    }
+
     MytopToplevel *windowAt(const QModelIndex &index) const
     {
         if (!index.isValid() || index.model() != this || index.column() != 0 || index.row() >= m_windows.size()) {
