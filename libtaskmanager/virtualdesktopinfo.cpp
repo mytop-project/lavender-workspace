@@ -12,6 +12,9 @@
 #include <KX11Extras>
 
 #include <qwayland-org-kde-plasma-virtual-desktop.h>
+#if defined(MYTOP_EXT_WORKSPACE)
+#include <qwayland-ext-workspace-v1.h>
+#endif
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -42,7 +45,7 @@ class Q_DECL_HIDDEN VirtualDesktopInfo::Private : public QObject
     Q_OBJECT
 
 public:
-    Private();
+    explicit Private(bool watchKWin = true);
     virtual ~Private() = default;
 
     uint refCount = 1;
@@ -75,8 +78,11 @@ protected Q_SLOTS:
     void navigationWrappingAroundChanged(bool newVal);
 };
 
-VirtualDesktopInfo::Private::Private()
+VirtualDesktopInfo::Private::Private(bool watchKWin)
 {
+    if (!watchKWin) {
+        return;
+    }
     // Connect to navigationWrappingAroundChanged signal
     const bool connection = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
                                                                   QStringLiteral("/VirtualDesktopManager"),
@@ -543,6 +549,241 @@ void VirtualDesktopInfo::WaylandPrivate::requestRemoveDesktop(quint32 position)
     virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
 }
 
+#if defined(MYTOP_EXT_WORKSPACE)
+class MytopWorkspace : public QtWayland::ext_workspace_handle_v1
+{
+public:
+    using ext_workspace_handle_v1::ext_workspace_handle_v1;
+
+    ~MytopWorkspace() override
+    {
+        destroy();
+    }
+
+    QString id;
+    QString name;
+    bool active = false;
+    bool activatable = false;
+    bool removed = false;
+
+protected:
+    void ext_workspace_handle_v1_id(const QString &value) override
+    {
+        id = value;
+    }
+    void ext_workspace_handle_v1_name(const QString &value) override
+    {
+        name = value;
+    }
+    void ext_workspace_handle_v1_state(uint32_t value) override
+    {
+        active = value & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE;
+    }
+    void ext_workspace_handle_v1_capabilities(uint32_t value) override
+    {
+        activatable = value & EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE;
+    }
+    void ext_workspace_handle_v1_removed() override
+    {
+        removed = true;
+    }
+};
+
+class MytopWorkspaceGroup : public QtWayland::ext_workspace_group_handle_v1
+{
+public:
+    using ext_workspace_group_handle_v1::ext_workspace_group_handle_v1;
+
+    ~MytopWorkspaceGroup() override
+    {
+        destroy();
+    }
+};
+
+class MytopWorkspaceManager : public QWaylandClientExtensionTemplate<MytopWorkspaceManager>, public QtWayland::ext_workspace_manager_v1
+{
+    Q_OBJECT
+
+public:
+    MytopWorkspaceManager()
+        : QWaylandClientExtensionTemplate(1)
+    {
+        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
+            if (isActive()) {
+                m_manager = object();
+            } else {
+                close();
+                Q_EMIT changed();
+            }
+        });
+    }
+
+    ~MytopWorkspaceManager() override
+    {
+        close();
+    }
+
+    std::vector<std::unique_ptr<MytopWorkspace>> workspaces;
+
+    void requestActivate(const QString &id)
+    {
+        if (!m_manager) {
+            return;
+        }
+        const auto workspace = std::ranges::find_if(workspaces, [&id](const auto &workspace) {
+            return !workspace->removed && workspace->activatable && workspace->id == id;
+        });
+        if (workspace != workspaces.end()) {
+            (*workspace)->activate();
+            commit();
+        }
+    }
+
+Q_SIGNALS:
+    void changed();
+
+protected:
+    void ext_workspace_manager_v1_workspace_group(::ext_workspace_group_handle_v1 *group) override
+    {
+        m_groups.push_back(std::make_unique<MytopWorkspaceGroup>(group));
+    }
+    void ext_workspace_manager_v1_workspace(::ext_workspace_handle_v1 *workspace) override
+    {
+        workspaces.push_back(std::make_unique<MytopWorkspace>(workspace));
+    }
+    void ext_workspace_manager_v1_done() override
+    {
+        std::erase_if(workspaces, [](const auto &workspace) {
+            return workspace->removed;
+        });
+        Q_EMIT changed();
+    }
+    void ext_workspace_manager_v1_finished() override
+    {
+        // A finished event destroys the server object. Release only its local proxy.
+        ext_workspace_manager_v1_destroy(object());
+        m_manager = nullptr;
+        workspaces.clear();
+        m_groups.clear();
+        Q_EMIT changed();
+    }
+
+private:
+    void close()
+    {
+        workspaces.clear();
+        m_groups.clear();
+        if (m_manager) {
+            stop();
+            ext_workspace_manager_v1_destroy(m_manager);
+            m_manager = nullptr;
+        }
+    }
+
+    std::vector<std::unique_ptr<MytopWorkspaceGroup>> m_groups;
+    ::ext_workspace_manager_v1 *m_manager = nullptr;
+};
+
+class Q_DECL_HIDDEN VirtualDesktopInfo::MytopWaylandPrivate : public VirtualDesktopInfo::Private
+{
+public:
+    MytopWaylandPrivate()
+        : Private(false)
+    {
+        init();
+    }
+
+    void init() override
+    {
+        connect(&m_manager, &MytopWorkspaceManager::changed, this, [this] {
+            QVariantList ids;
+            QStringList names;
+            QVariant current;
+            // Mytop advertises a single group with its fixed workspaces in desktop order.
+            for (const auto &workspace : m_manager.workspaces) {
+                if (workspace->id.isEmpty()) {
+                    continue;
+                }
+                ids.append(workspace->id);
+                names.append(workspace->name);
+                if (workspace->active) {
+                    current = workspace->id;
+                }
+            }
+
+            const bool layoutChanged = m_ids.isEmpty() != ids.isEmpty();
+            const bool countChanged = m_ids.size() != ids.size();
+            const bool idsChanged = m_ids != ids;
+            const bool namesChanged = m_names != names;
+            const bool currentChanged = m_current != current;
+            m_ids = std::move(ids);
+            m_names = std::move(names);
+            m_current = std::move(current);
+
+            if (countChanged) {
+                Q_EMIT numberOfDesktopsChanged();
+            }
+            if (idsChanged) {
+                Q_EMIT desktopIdsChanged();
+                Q_EMIT desktopPositionsChanged();
+            }
+            if (namesChanged) {
+                Q_EMIT desktopNamesChanged();
+            }
+            if (currentChanged) {
+                Q_EMIT currentDesktopChanged();
+            }
+            if (layoutChanged) {
+                Q_EMIT desktopLayoutRowsChanged();
+            }
+        });
+    }
+
+    QVariant currentDesktop() const override
+    {
+        return m_current;
+    }
+    int numberOfDesktops() const override
+    {
+        return m_ids.size();
+    }
+    QVariantList desktopIds() const override
+    {
+        return m_ids;
+    }
+    QStringList desktopNames() const override
+    {
+        return m_names;
+    }
+    quint32 position(const QVariant &desktop) const override
+    {
+        const auto index = m_ids.indexOf(desktop.toString());
+        return index < 0 ? 0 : index;
+    }
+    int desktopLayoutRows() const override
+    {
+        return m_ids.isEmpty() ? 0 : 1;
+    }
+    void requestActivate(const QVariant &desktop) override
+    {
+        m_manager.requestActivate(desktop.toString());
+    }
+    // Mytop's fixed workspace group supports activation only.
+    void requestCreateDesktop(quint32) override
+    {
+    }
+    void requestRemoveDesktop(quint32) override
+    {
+    }
+
+private:
+    MytopWorkspaceManager m_manager;
+    QVariantList m_ids;
+    QStringList m_names;
+    QVariant m_current;
+};
+#endif
+
 VirtualDesktopInfo::Private *VirtualDesktopInfo::d = nullptr;
 
 VirtualDesktopInfo::VirtualDesktopInfo(QObject *parent)
@@ -554,6 +795,11 @@ VirtualDesktopInfo::VirtualDesktopInfo(QObject *parent)
             d = new VirtualDesktopInfo::XWindowPrivate;
         } else
 #endif // HAVE_X11
+#if defined(MYTOP_EXT_WORKSPACE)
+        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_PLASMA_EXT_WORKSPACE") == 1) {
+            d = new VirtualDesktopInfo::MytopWaylandPrivate;
+        } else
+#endif
         {
             d = new VirtualDesktopInfo::WaylandPrivate;
         }

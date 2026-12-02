@@ -137,6 +137,7 @@ private:
     class Private;
     class XWindowPrivate;
     class WaylandPrivate;
+    class MytopWaylandPrivate;
     static Private *d;
 };
 
