@@ -2,10 +2,11 @@
 
 The [Fedora preview workflow](../../.github/workflows/fedora-plasma-preview.yml)
 pins
-[Plasma Workspace](https://github.com/mytop-project/plasma-workspace/tree/d2590488899b9992e55ea97b5c490104b45a1796/packaging/fedora45)
+[Plasma Workspace](https://github.com/mytop-project/plasma-workspace/tree/31c46c48f195610cda0540ef7986f102b00d7982/packaging/fedora45)
 and [Plasma Mobile](https://github.com/mytop-project/plasma-mobile/tree/2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e/packaging/fedora45).
 These Fedora 6.8.1 overlays include the source RPM checksums, patch
-provenance and the per-display task fixes.
+provenance and the per-display task fixes. Workspace also includes the separate
+Mytop desktop layout, with a taskbar on each display detected at first login.
 
 ## Unstable preview repository
 
@@ -18,10 +19,10 @@ artifact includes its packaging revisions.
 
 The Mytop compositor's native desktop repository supplies
 `mytop-plasma-session`, which adds the Plasma login entry. The separate
-Plasma preview repository supplies the patched Workspace and optional
-Mobile RPMs required for Plasma's per-display tasks and workspace widgets.
-Enable the adapters with `MYTOP_PLASMA_ADAPTERS=1` when launching the native
-preview with those packages.
+Plasma preview repository supplies the patched Workspace RPMs that provide
+the separate desktop layout, per-display tasks and workspace widgets, plus
+optional Mobile RPMs. Enable the adapters with `MYTOP_PLASMA_ADAPTERS=1` when
+launching the native preview with those packages.
 
 Publication requires GitHub Pages configured to deploy through Actions on
 this Workspace fork. The provided `mytop-plasma-preview.repo` is disabled
