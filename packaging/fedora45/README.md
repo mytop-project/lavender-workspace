@@ -1,5 +1,29 @@
 # Fedora 45 Plasma Workspace packaging
 
+
+## Lavender 6.8.4 candidate
+
+Stage the Fedora 45 Plasma Workspace 6.8.4-1 package sources together.
+Keep its spec, both Fedora patches, upstream archive and signature from
+the same source revision. The Fedora source manifest records SHA-512
+`97c945fee65a2a42a5e12b7d1914855fe30c1432c121d484221016e1408590d6d9db1807db2a3a5ad7308dcfdf1e4a0f8f6532f59a1139c9435785c4a171524a`
+for `plasma-workspace-6.8.4.tar.xz`.
+
+Apply [the 6.8.4 spec delta](plasma-workspace-6.8.4.spec.patch)
+with `patch --fuzz=0 -p1`. The downstream source patch retains its
+[historical filename](plasma-workspace-6.8.1-mytop.patch), which is also
+the filename used by the 6.8.4 spec. Stage that patch alongside the
+Fedora sources so it applies after the Fedora patches. The default RPM
+release is `1.mytop.1.fc45`, and the declared build infrastructure can
+set `mytop_preview_build` to distinguish builds.
+
+The spec delta applied to the 6.8.4-1 spec with zero fuzz. The Fedora
+build workflow still needs to select these inputs before it can produce
+a 6.8.4 candidate. Keep matching Workspace subpackages together when
+installing a preview.
+
+## Earlier 6.8.1 packaging
+
 This patch set uses the Fedora 45
 [Plasma Workspace 6.8.1-3 source RPM](https://kojipkgs.fedoraproject.org/packages/plasma-workspace/6.8.1/3.fc45/src/plasma-workspace-6.8.1-3.fc45.src.rpm).
 Its SHA-256 is
