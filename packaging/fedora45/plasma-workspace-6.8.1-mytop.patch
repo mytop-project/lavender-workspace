@@ -1003,8 +1003,9 @@ index d756dab..bb90f2e 100644
  #include <QApplication>
  #include <QCommandLineParser>
  #include <QDBusConnection>
-@@ -23,12 +24,16 @@
+@@ -23,12 +24,17 @@
  #include <QDir>
++#include <QIcon>
  #include <QLoggingCategory>
  #include <QMessageBox>
 +#include <QPointer>
@@ -1418,10 +1419,15 @@ index fe6cef5..e1e70eb 100644
       * Execute any update script
 --- a/shell/main.cpp
 +++ b/shell/main.cpp
-@@ -163,2 +163,6 @@
+@@ -163,2 +163,11 @@
 +    if (mytopSession) {
 +        aboutData.setDisplayName(mytopMobile ? i18n("Lilac") : i18n("Lavender"));
 +        aboutData.setShortDescription(i18n("Part of Onii Rainbow by Onii Mediaworks. Based on KDE Plasma."));
++        if (!mytopMobile) {
++            const QIcon logo = QIcon::fromTheme(QStringLiteral("mytop-preview"));
++            app.setWindowIcon(logo);
++            aboutData.setProgramLogo(QVariant::fromValue(logo.pixmap(64, 64)));
++        }
 +    }
      KAboutData::setApplicationData(aboutData);
      KCrash::initialize();
