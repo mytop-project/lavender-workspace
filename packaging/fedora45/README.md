@@ -13,8 +13,10 @@ Apply [the 6.8.4 spec delta](plasma-workspace-6.8.4.spec.patch)
 with `patch --fuzz=0 -p1`. The downstream source patch retains its
 [historical filename](plasma-workspace-6.8.1-mytop.patch), which is also
 the filename used by the 6.8.4 spec. Stage that patch alongside the
-Fedora sources so it applies after the Fedora patches. The default RPM
-release is `1.mytop.1.fc45`, and the declared build infrastructure can
+Fedora sources so it applies after the Fedora patches. Apply the
+[6.8.4 lock spec delta](plasma-workspace-6.8.4-lock.spec.patch) after the
+base spec delta and stage [the matching lock protocol](plasma-workspace-mytop-lock-protocol.patch)
+with the sources. The default RPM release is `1.mytop.1.fc45`, and the declared build infrastructure can
 set `mytop_preview_build` to distinguish builds.
 
 The spec delta applied to the 6.8.4-1 spec with zero fuzz. The Fedora
