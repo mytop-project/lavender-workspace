@@ -1,7 +1,7 @@
 name: Fedora Plasma preview RPMs
 on:
   push:
-    branches: [unstable]
+    branches: [unstable, "review/**"]
   workflow_dispatch:
 
 permissions:
@@ -12,12 +12,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WORKSPACE_PACKAGING_REV: 3bc3dddab6b620cdfc59a47bd1230ca61e8845b8
-  MOBILE_PACKAGING_REV: 2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e
+  WORKSPACE_PACKAGING_REV: 8728190113a9ad4b878e9b1a03c9e621b58e089d
+  MOBILE_PACKAGING_REV: 292c76d9f88ba7181605a08bea6f5efaf1ad2f3b
 
 jobs:
   rpm:
-    if: github.ref == 'refs/heads/unstable'
+    if: github.ref == 'refs/heads/unstable' || startsWith(github.ref, 'refs/heads/review/')
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 120
