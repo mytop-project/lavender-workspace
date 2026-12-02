@@ -1,0 +1,10 @@
+--- a/plasma-workspace.spec
++++ b/plasma-workspace.spec
+@@ -40,6 +40,7 @@
+ # default to enable the lock/logout actions
+ Patch107:       plasma-workspace-5.27.80-enable-lock-logout-action.patch
+ Patch108:       plasma-workspace-6.8.1-mytop.patch
++Patch109:       plasma-workspace-mytop-lock-protocol.patch
+ 
+ # udev
+ BuildRequires:  zlib-devel
