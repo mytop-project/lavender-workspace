@@ -2942,6 +2942,13 @@ void ShellCorona::configurationChanged(const QString &path)
 
 void ShellCorona::activateLauncherMenu()
 {
+    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
+        auto *focusedWindow = qGuiApp->focusWindow();
+        auto *screen = focusedWindow ? focusedWindow->screen() : m_screenPool->primaryScreen();
+        activateLauncherMenu(screen ? screen->name() : QString());
+        return;
+    }
+
     auto message = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
     auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message));
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
