@@ -1,0 +1,871 @@
+diff --git a/libkworkspace/sessionmanagement.cpp b/libkworkspace/sessionmanagement.cpp
+index 248147f..81a2b1e 100644
+--- a/libkworkspace/sessionmanagement.cpp
++++ b/libkworkspace/sessionmanagement.cpp
+@@ -12,8 +12,10 @@
+ #include <KConfigGroup>
+ #include <KSharedConfig>
+ 
++#include <QCoreApplication>
+ #include <QDBusPendingCallWatcher>
+ #include <QEventLoopLocker>
++#include <QVariant>
+ 
+ #include <iostream>
+ 
+@@ -25,6 +27,12 @@
+ 
+ using namespace Qt::StringLiterals;
+ 
++static QObject *mytopLogoutAction(bool confirm)
++{
++    const auto *app = QCoreApplication::instance();
++    return app ? app->property(confirm ? "_mytop_session_confirm_logout" : "_mytop_session_logout").value<QObject *>() : nullptr;
++}
++
+ static void lockQuitUntilFinished(QDBusPendingCall pendingCall)
+ {
+     auto watcher = new QDBusPendingCallWatcher(pendingCall);
+@@ -85,12 +93,12 @@ SessionManagement::SessionManagement(QObject *parent)
+ 
+ bool SessionManagement::canShutdown() const
+ {
+-    return canLogout() && SessionBackend::self()->canShutdown();
++    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canShutdown();
+ }
+ 
+ bool SessionManagement::canReboot() const
+ {
+-    return canLogout() && SessionBackend::self()->canReboot();
++    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canReboot();
+ }
+ 
+ bool SessionManagement::canLogout() const
+@@ -148,6 +156,13 @@ void SessionManagement::requestLogoutPrompt()
+         return;
+     }
+ 
++    if (auto *action = mytopLogoutAction(true)) {
++        if (canLogout()) {
++            QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
++        }
++        return;
++    }
++
+     OrgFreedesktopScreenSaverInterface ifaceScreenSaver(QStringLiteral("org.freedesktop.ScreenSaver"),
+                                                         QStringLiteral("/ScreenSaver"),
+                                                         QDBusConnection::sessionBus());
+@@ -220,6 +235,10 @@ void SessionManagement::requestLogout(ConfirmationMode confirmationMode)
+     if (confirmationMode == ConfirmationMode::Default) {
+         confirm = SessionBackend::self()->confirmLogout();
+     }
++    if (auto *action = mytopLogoutAction(confirm)) {
++        QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
++        return;
++    }
+     if (confirm) {
+         LogoutPromptIface iface;
+         lockQuitUntilFinished(iface.promptLogout());
+diff --git a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
+index 5f4f22f..f6ad7b4 100644
+--- a/libtaskmanager/CMakeLists.txt
++++ b/libtaskmanager/CMakeLists.txt
+@@ -34,12 +34,29 @@ ecm_add_qml_module(taskmanager
+     DEPENDENCIES QtCore
+ )
+ 
+-
++option(MYTOP_EXT_WORKSPACE "Build the Mytop compositor workspace backend" OFF)
++if(MYTOP_EXT_WORKSPACE)
++    find_package(WaylandProtocols 1.42 REQUIRED)
++    set(mytop_workspace_protocol ${WaylandProtocols_DATADIR}/staging/ext-workspace/ext-workspace-v1.xml)
++    target_compile_definitions(taskmanager PRIVATE MYTOP_EXT_WORKSPACE)
++endif()
++set(MYTOP_WLR_PROTOCOLS_DIR "" CACHE PATH "Directory containing wlr-foreign-toplevel-management-unstable-v1.xml")
++if(MYTOP_WLR_PROTOCOLS_DIR)
++    set(mytop_toplevel_protocol "${MYTOP_WLR_PROTOCOLS_DIR}/wlr-foreign-toplevel-management-unstable-v1.xml")
++    if(NOT EXISTS "${mytop_toplevel_protocol}")
++        message(FATAL_ERROR "Mytop task model protocol not found at ${mytop_toplevel_protocol}")
++    endif()
++    target_sources(taskmanager PRIVATE mytopwindowtasksmodel.cpp)
++    target_compile_definitions(taskmanager PRIVATE MYTOP_WLR_TASKS)
++endif()
+ qt6_generate_wayland_protocol_client_sources(taskmanager
+     PRIVATE_CODE
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++    FILES
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++        ${mytop_workspace_protocol}
++        ${mytop_toplevel_protocol}
+ )
+ 
+ generate_export_header(taskmanager)
+diff --git a/libtaskmanager/mytopwindowtasksmodel.cpp b/libtaskmanager/mytopwindowtasksmodel.cpp
+new file mode 100644
+index 0000000..9d851d8
+--- /dev/null
++++ b/libtaskmanager/mytopwindowtasksmodel.cpp
+@@ -0,0 +1,347 @@
++/*
++    SPDX-FileCopyrightText: 2026 Mytop contributors
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "abstractwindowtasksmodel.h"
++#include "tasktools.h"
++#include "virtualdesktopinfo.h"
++
++#include <qwayland-wlr-foreign-toplevel-management-unstable-v1.h>
++
++#include <QDateTime>
++#include <QGuiApplication>
++#include <QUuid>
++#include <QWaylandClientExtension>
++
++#include <cstring>
++
++namespace TaskManager
++{
++class MytopToplevel : public QObject, public QtWayland::zwlr_foreign_toplevel_handle_v1
++{
++    Q_OBJECT
++
++public:
++    MytopToplevel(::zwlr_foreign_toplevel_handle_v1 *handle, QObject *parent)
++        : QObject(parent)
++        , zwlr_foreign_toplevel_handle_v1(handle)
++    {
++    }
++
++    ~MytopToplevel() override
++    {
++        if (object()) {
++            destroy();
++        }
++    }
++
++    struct Snapshot {
++        QString title;
++        QString appId;
++        bool active = false;
++        bool minimized = false;
++        bool maximized = false;
++        bool fullScreen = false;
++
++        bool operator==(const Snapshot &) const = default;
++    };
++
++    const QString id = QUuid::createUuid().toString();
++    Snapshot current;
++    AppData app;
++    QDateTime lastActivated;
++    bool ready = false;
++
++Q_SIGNALS:
++    void changed();
++    void closed();
++
++protected:
++    void zwlr_foreign_toplevel_handle_v1_title(const QString &title) override
++    {
++        m_pending.title = title;
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_app_id(const QString &appId) override
++    {
++        m_pending.appId = appId;
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_state(wl_array *states) override
++    {
++        m_pending.active = false;
++        m_pending.minimized = false;
++        m_pending.maximized = false;
++        m_pending.fullScreen = false;
++        const auto *bytes = static_cast<const char *>(states->data);
++        for (size_t i = 0; i < states->size / sizeof(uint32_t); ++i) {
++            uint32_t state;
++            std::memcpy(&state, bytes + i * sizeof(state), sizeof(state));
++            switch (state) {
++            case state_activated:
++                m_pending.active = true;
++                break;
++            case state_minimized:
++                m_pending.minimized = true;
++                break;
++            case state_maximized:
++                m_pending.maximized = true;
++                break;
++            case state_fullscreen:
++                m_pending.fullScreen = true;
++                break;
++            }
++        }
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_done() override
++    {
++        if (ready && m_pending == current) {
++            return;
++        }
++        if (m_pending.appId != current.appId) {
++            app = appDataFromUrl(windowUrlFromMetadata(m_pending.appId, 0, {}));
++        }
++        if (m_pending.active && !current.active) {
++            lastActivated = QDateTime::currentDateTime();
++        }
++        current = m_pending;
++        ready = true;
++        Q_EMIT changed();
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_closed() override
++    {
++        destroy();
++        Q_EMIT closed();
++        deleteLater();
++    }
++
++private:
++    Snapshot m_pending;
++};
++
++class MytopToplevelManager : public QWaylandClientExtensionTemplate<MytopToplevelManager>, public QtWayland::zwlr_foreign_toplevel_manager_v1
++{
++    Q_OBJECT
++
++public:
++    MytopToplevelManager()
++        : QWaylandClientExtensionTemplate(2)
++    {
++        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
++            if (isActive()) {
++                m_manager = object();
++            } else {
++                Q_EMIT cleared();
++                close();
++            }
++        });
++    }
++
++    ~MytopToplevelManager() override
++    {
++        close();
++    }
++
++Q_SIGNALS:
++    void toplevelCreated(MytopToplevel *toplevel);
++    void cleared();
++
++protected:
++    void zwlr_foreign_toplevel_manager_v1_toplevel(::zwlr_foreign_toplevel_handle_v1 *handle) override
++    {
++        Q_EMIT toplevelCreated(new MytopToplevel(handle, this));
++    }
++
++    void zwlr_foreign_toplevel_manager_v1_finished() override
++    {
++        ::zwlr_foreign_toplevel_manager_v1_destroy(object());
++        m_manager = nullptr;
++        Q_EMIT cleared();
++        close();
++    }
++
++private:
++    void close()
++    {
++        const auto toplevels = findChildren<MytopToplevel *>(Qt::FindDirectChildrenOnly);
++        for (auto *toplevel : toplevels) {
++            delete toplevel;
++        }
++        if (m_manager) {
++            stop();
++            ::zwlr_foreign_toplevel_manager_v1_destroy(m_manager);
++            m_manager = nullptr;
++        }
++    }
++
++    ::zwlr_foreign_toplevel_manager_v1 *m_manager = nullptr;
++};
++
++class MytopWindowTasksModel : public AbstractWindowTasksModel
++{
++public:
++    MytopWindowTasksModel()
++    {
++        connect(&m_manager, &MytopToplevelManager::toplevelCreated, this, [this](MytopToplevel *window) {
++            connect(window, &MytopToplevel::changed, this, [this, window] {
++                const auto row = m_windows.indexOf(window);
++                if (row < 0) {
++                    const int next = m_windows.size();
++                    beginInsertRows({}, next, next);
++                    m_windows.append(window);
++                    endInsertRows();
++                } else {
++                    const auto changed = index(row, 0);
++                    Q_EMIT dataChanged(changed, changed);
++                }
++            });
++            connect(window, &MytopToplevel::closed, this, [this, window] {
++                const auto row = m_windows.indexOf(window);
++                if (row >= 0) {
++                    beginRemoveRows({}, row, row);
++                    m_windows.removeAt(row);
++                    endRemoveRows();
++                }
++            });
++        });
++        connect(&m_manager, &MytopToplevelManager::cleared, this, [this] {
++            beginResetModel();
++            m_windows.clear();
++            endResetModel();
++        });
++        connect(&m_workspace, &VirtualDesktopInfo::currentDesktopChanged, this, [this] {
++            if (!m_windows.isEmpty()) {
++                Q_EMIT dataChanged(index(0, 0), index(m_windows.size() - 1, 0), {VirtualDesktops, IsOnAllVirtualDesktops});
++            }
++        });
++    }
++
++    int rowCount(const QModelIndex &parent = {}) const override
++    {
++        return parent.isValid() ? 0 : m_windows.size();
++    }
++
++    QModelIndex index(int row, int column = 0, const QModelIndex &parent = {}) const override
++    {
++        return hasIndex(row, column, parent) ? createIndex(row, column, m_windows.at(row)) : QModelIndex();
++    }
++
++    QVariant data(const QModelIndex &index, int role) const override
++    {
++        const auto *window = windowAt(index);
++        if (!window) {
++            return {};
++        }
++
++        switch (role) {
++        case Qt::DisplayRole:
++            return window->current.title;
++        case Qt::DecorationRole:
++            return window->app.icon;
++        case AppId:
++            return window->app.id.isEmpty() ? window->current.appId : window->app.id;
++        case AppName:
++            return window->app.name.isEmpty() ? window->current.appId : window->app.name;
++        case GenericName:
++            return window->app.genericName;
++        case LauncherUrl:
++        case LauncherUrlWithoutIcon:
++            return window->app.url;
++        case WinIdList:
++            return QVariantList{window->id};
++        case IsWindow:
++        case IsClosable:
++        case IsMaximizable:
++        case IsMinimizable:
++            return true;
++        case IsActive:
++            return window->current.active;
++        case IsMaximized:
++            return window->current.maximized;
++        case IsMinimized:
++        case IsHidden:
++            return window->current.minimized;
++        case IsFullScreen:
++            return window->current.fullScreen;
++        case VirtualDesktops: {
++            const auto currentWorkspace = m_workspace.currentDesktop();
++            return currentWorkspace.isValid() ? QVariantList{currentWorkspace} : QVariantList{};
++        }
++        case IsOnAllVirtualDesktops:
++            // Mytop advertises only the current workspace. Keep the list usable
++            // without the workspace adapter, when there is no pager model.
++            return !m_workspace.currentDesktop().isValid();
++        case LastActivated:
++            return window->lastActivated;
++        default:
++            return AbstractWindowTasksModel::data(index, role);
++        }
++    }
++
++    void requestActivate(const QModelIndex &index) override
++    {
++        auto *window = windowAt(index);
++        if (window) {
++            auto *application = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
++            if (application) {
++                if (auto *seat = application->seat()) {
++                    window->activate(seat);
++                }
++            }
++        }
++    }
++
++    void requestToggleMinimized(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            if (window->current.minimized) {
++                window->unset_minimized();
++            } else {
++                window->set_minimized();
++            }
++        }
++    }
++
++    void requestToggleMaximized(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            if (window->current.maximized) {
++                window->unset_maximized();
++            } else {
++                window->set_maximized();
++            }
++        }
++    }
++
++    void requestClose(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            window->close();
++        }
++    }
++
++private:
++    MytopToplevel *windowAt(const QModelIndex &index) const
++    {
++        if (!index.isValid() || index.model() != this || index.column() != 0 || index.row() >= m_windows.size()) {
++            return nullptr;
++        }
++        auto *window = m_windows.at(index.row());
++        return index.internalPointer() == window && window->object() ? window : nullptr;
++    }
++
++    QList<MytopToplevel *> m_windows;
++    VirtualDesktopInfo m_workspace;
++    MytopToplevelManager m_manager;
++};
++
++Q_DECL_HIDDEN AbstractTasksModel *createMytopWindowTasksModel()
++{
++    return new MytopWindowTasksModel;
++}
++}
++
++#include "mytopwindowtasksmodel.moc"
+diff --git a/libtaskmanager/virtualdesktopinfo.cpp b/libtaskmanager/virtualdesktopinfo.cpp
+index adc5dc3..ace6640 100644
+--- a/libtaskmanager/virtualdesktopinfo.cpp
++++ b/libtaskmanager/virtualdesktopinfo.cpp
+@@ -12,6 +12,9 @@
+ #include <KX11Extras>
+ 
+ #include <qwayland-org-kde-plasma-virtual-desktop.h>
++#if defined(MYTOP_EXT_WORKSPACE)
++#include <qwayland-ext-workspace-v1.h>
++#endif
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
+@@ -37,7 +40,7 @@ class Q_DECL_HIDDEN VirtualDesktopInfo::Private : public QObject
+     Q_OBJECT
+ 
+ public:
+-    Private();
++    explicit Private(bool watchKWin = true);
+     virtual ~Private() = default;
+ 
+     uint refCount = 1;
+@@ -73,8 +76,11 @@ protected Q_SLOTS:
+     void navigationWrappingAroundChanged(bool newVal);
+ };
+ 
+-VirtualDesktopInfo::Private::Private()
++VirtualDesktopInfo::Private::Private(bool watchKWin)
+ {
++    if (!watchKWin) {
++        return;
++    }
+     // Connect to navigationWrappingAroundChanged signal
+     const bool connection = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
+                                                                   QStringLiteral("/VirtualDesktopManager"),
+@@ -464,13 +470,255 @@ void VirtualDesktopInfo::WaylandPrivate::requestRemoveDesktop(quint32 position)
+     virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
+ }
+ 
++#if defined(MYTOP_EXT_WORKSPACE)
++class MytopWorkspace : public QtWayland::ext_workspace_handle_v1
++{
++public:
++    using ext_workspace_handle_v1::ext_workspace_handle_v1;
++
++    ~MytopWorkspace() override
++    {
++        destroy();
++    }
++
++    QString id;
++    QString name;
++    bool active = false;
++    bool activatable = false;
++    bool removed = false;
++
++protected:
++    void ext_workspace_handle_v1_id(const QString &value) override
++    {
++        id = value;
++    }
++    void ext_workspace_handle_v1_name(const QString &value) override
++    {
++        name = value;
++    }
++    void ext_workspace_handle_v1_state(uint32_t value) override
++    {
++        active = value & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE;
++    }
++    void ext_workspace_handle_v1_capabilities(uint32_t value) override
++    {
++        activatable = value & EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE;
++    }
++    void ext_workspace_handle_v1_removed() override
++    {
++        removed = true;
++    }
++};
++
++class MytopWorkspaceGroup : public QtWayland::ext_workspace_group_handle_v1
++{
++public:
++    using ext_workspace_group_handle_v1::ext_workspace_group_handle_v1;
++
++    ~MytopWorkspaceGroup() override
++    {
++        destroy();
++    }
++};
++
++class MytopWorkspaceManager : public QWaylandClientExtensionTemplate<MytopWorkspaceManager>, public QtWayland::ext_workspace_manager_v1
++{
++    Q_OBJECT
++
++public:
++    MytopWorkspaceManager()
++        : QWaylandClientExtensionTemplate(1)
++    {
++        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
++            if (isActive()) {
++                m_manager = object();
++            } else {
++                close();
++                Q_EMIT changed();
++            }
++        });
++    }
++
++    ~MytopWorkspaceManager() override
++    {
++        close();
++    }
++
++    std::vector<std::unique_ptr<MytopWorkspace>> workspaces;
++
++    void requestActivate(const QString &id)
++    {
++        if (!m_manager) {
++            return;
++        }
++        const auto workspace = std::ranges::find_if(workspaces, [&id](const auto &workspace) {
++            return !workspace->removed && workspace->activatable && workspace->id == id;
++        });
++        if (workspace != workspaces.end()) {
++            (*workspace)->activate();
++            commit();
++        }
++    }
++
++Q_SIGNALS:
++    void changed();
++
++protected:
++    void ext_workspace_manager_v1_workspace_group(::ext_workspace_group_handle_v1 *group) override
++    {
++        m_groups.push_back(std::make_unique<MytopWorkspaceGroup>(group));
++    }
++    void ext_workspace_manager_v1_workspace(::ext_workspace_handle_v1 *workspace) override
++    {
++        workspaces.push_back(std::make_unique<MytopWorkspace>(workspace));
++    }
++    void ext_workspace_manager_v1_done() override
++    {
++        std::erase_if(workspaces, [](const auto &workspace) {
++            return workspace->removed;
++        });
++        Q_EMIT changed();
++    }
++    void ext_workspace_manager_v1_finished() override
++    {
++        // A finished event destroys the server object. Release only its local proxy.
++        ext_workspace_manager_v1_destroy(object());
++        m_manager = nullptr;
++        workspaces.clear();
++        m_groups.clear();
++        Q_EMIT changed();
++    }
++
++private:
++    void close()
++    {
++        workspaces.clear();
++        m_groups.clear();
++        if (m_manager) {
++            stop();
++            ext_workspace_manager_v1_destroy(m_manager);
++            m_manager = nullptr;
++        }
++    }
++
++    std::vector<std::unique_ptr<MytopWorkspaceGroup>> m_groups;
++    ::ext_workspace_manager_v1 *m_manager = nullptr;
++};
++
++class Q_DECL_HIDDEN VirtualDesktopInfo::MytopWaylandPrivate : public VirtualDesktopInfo::Private
++{
++public:
++    MytopWaylandPrivate()
++        : Private(false)
++    {
++        init();
++    }
++
++    void init() override
++    {
++        connect(&m_manager, &MytopWorkspaceManager::changed, this, [this] {
++            QVariantList ids;
++            QStringList names;
++            QVariant current;
++            // Mytop advertises a single group with its fixed workspaces in desktop order.
++            for (const auto &workspace : m_manager.workspaces) {
++                if (workspace->id.isEmpty()) {
++                    continue;
++                }
++                ids.append(workspace->id);
++                names.append(workspace->name);
++                if (workspace->active) {
++                    current = workspace->id;
++                }
++            }
++
++            const bool layoutChanged = m_ids.isEmpty() != ids.isEmpty();
++            const bool countChanged = m_ids.size() != ids.size();
++            const bool idsChanged = m_ids != ids;
++            const bool namesChanged = m_names != names;
++            const bool currentChanged = m_current != current;
++            m_ids = std::move(ids);
++            m_names = std::move(names);
++            m_current = std::move(current);
++
++            if (countChanged) {
++                Q_EMIT numberOfDesktopsChanged();
++            }
++            if (idsChanged) {
++                Q_EMIT desktopIdsChanged();
++                Q_EMIT desktopPositionsChanged();
++            }
++            if (namesChanged) {
++                Q_EMIT desktopNamesChanged();
++            }
++            if (currentChanged) {
++                Q_EMIT currentDesktopChanged();
++            }
++            if (layoutChanged) {
++                Q_EMIT desktopLayoutRowsChanged();
++            }
++        });
++    }
++
++    QVariant currentDesktop() const override
++    {
++        return m_current;
++    }
++    int numberOfDesktops() const override
++    {
++        return m_ids.size();
++    }
++    QVariantList desktopIds() const override
++    {
++        return m_ids;
++    }
++    QStringList desktopNames() const override
++    {
++        return m_names;
++    }
++    quint32 position(const QVariant &desktop) const override
++    {
++        const auto index = m_ids.indexOf(desktop.toString());
++        return index < 0 ? 0 : index;
++    }
++    int desktopLayoutRows() const override
++    {
++        return m_ids.isEmpty() ? 0 : 1;
++    }
++    void requestActivate(const QVariant &desktop) override
++    {
++        m_manager.requestActivate(desktop.toString());
++    }
++    // Mytop's fixed workspace group supports activation only.
++    void requestCreateDesktop(quint32) override
++    {
++    }
++    void requestRemoveDesktop(quint32) override
++    {
++    }
++
++private:
++    MytopWorkspaceManager m_manager;
++    QVariantList m_ids;
++    QStringList m_names;
++    QVariant m_current;
++};
++#endif
++
+ VirtualDesktopInfo::Private *VirtualDesktopInfo::d = nullptr;
+ 
+ VirtualDesktopInfo::VirtualDesktopInfo(QObject *parent)
+     : QObject(parent)
+ {
+     if (!d) {
+-        d = new VirtualDesktopInfo::WaylandPrivate;
++#if defined(MYTOP_EXT_WORKSPACE)
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_PLASMA_EXT_WORKSPACE") == 1) {
++            d = new VirtualDesktopInfo::MytopWaylandPrivate;
++        } else
++#endif
++        {
++            d = new VirtualDesktopInfo::WaylandPrivate;
++        }
+     } else {
+         ++d->refCount;
+     }
+diff --git a/libtaskmanager/virtualdesktopinfo.h b/libtaskmanager/virtualdesktopinfo.h
+index 2f7720d..7cd558b 100644
+--- a/libtaskmanager/virtualdesktopinfo.h
++++ b/libtaskmanager/virtualdesktopinfo.h
+@@ -161,6 +161,7 @@ private:
+     class Private;
+     class XWindowPrivate;
+     class WaylandPrivate;
++    class MytopWaylandPrivate;
+     static Private *d;
+ };
+ 
+diff --git a/libtaskmanager/windowtasksmodel.cpp b/libtaskmanager/windowtasksmodel.cpp
+index 4fcdd37..5faed31 100644
+--- a/libtaskmanager/windowtasksmodel.cpp
++++ b/libtaskmanager/windowtasksmodel.cpp
+@@ -14,6 +14,10 @@
+ 
+ namespace TaskManager
+ {
++#if defined(MYTOP_WLR_TASKS)
++Q_DECL_HIDDEN AbstractTasksModel *createMytopWindowTasksModel();
++#endif
++
+ class Q_DECL_HIDDEN WindowTasksModel::Private
+ {
+ public:
+@@ -50,7 +54,14 @@ WindowTasksModel::Private::~Private()
+ void WindowTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
+-        sourceTasksModel = new WaylandTasksModel();
++#if defined(MYTOP_WLR_TASKS)
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_PLASMA_WLR_TASKS") == 1) {
++            sourceTasksModel = createMytopWindowTasksModel();
++        } else
++#endif
++        {
++            sourceTasksModel = new WaylandTasksModel();
++        }
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff --git a/shell/main.cpp b/shell/main.cpp
+index d756dab..08f37b1 100644
+--- a/shell/main.cpp
++++ b/shell/main.cpp
+@@ -14,6 +14,7 @@
+ #include "userfeedback.h"
+ #endif
+ 
++#include <QAction>
+ #include <QApplication>
+ #include <QCommandLineParser>
+ #include <QDBusConnection>
+@@ -23,10 +24,13 @@
+ #include <QDir>
+ #include <QLoggingCategory>
+ #include <QMessageBox>
++#include <QPointer>
+ #include <QProcess>
++#include <QPushButton>
+ #include <QQmlDebuggingEnabler>
+ #include <QQuickWindow>
+ #include <QSurfaceFormat>
++#include <QVariant>
+ 
+ #include <KAboutData>
+ #include <KCrash>
+@@ -119,6 +123,31 @@ int main(int argc, char *argv[])
+ 
+     KLocalizedString::setApplicationDomain(QByteArrayLiteral("plasmashell"));
+ 
++    // In this session Mytop supervises plasmashell and ends the desktop when it exits.
++    // Only the shell process registers these actions, even when other apps inherit its environment.
++    QAction quitMytopSession;
++    QAction confirmMytopLogout;
++    QPointer<QMessageBox> mytopLogoutPrompt;
++    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
++        app.setProperty("_mytop_session_logout", QVariant::fromValue<QObject *>(&quitMytopSession));
++        app.setProperty("_mytop_session_confirm_logout", QVariant::fromValue<QObject *>(&confirmMytopLogout));
++        QObject::connect(&quitMytopSession, &QAction::triggered, &app, &QCoreApplication::quit);
++        QObject::connect(&confirmMytopLogout, &QAction::triggered, &app, [&app, &mytopLogoutPrompt] {
++            if (mytopLogoutPrompt) {
++                mytopLogoutPrompt->raise();
++                mytopLogoutPrompt->activateWindow();
++                return;
++            }
++            auto *prompt = new QMessageBox(QMessageBox::Question, i18n("Log Out"), i18n("End this Mytop desktop session?"), QMessageBox::Cancel);
++            prompt->setAttribute(Qt::WA_DeleteOnClose);
++            auto *logout = prompt->addButton(i18n("Log Out"), QMessageBox::AcceptRole);
++            prompt->setDefaultButton(QMessageBox::Cancel);
++            QObject::connect(logout, &QPushButton::clicked, &app, &QCoreApplication::quit);
++            mytopLogoutPrompt = prompt;
++            prompt->show();
++        });
++    }
++
+     // The executable's path is added to the library/plugin paths.
+     // This does not make much sense for plasmashell.
+     app.removeLibraryPath(QCoreApplication::applicationDirPath());
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+index 5d60c5f..ffb4ca1 100644
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -2930,6 +2930,13 @@ void ShellCorona::updateStruts()
+ 
+ void ShellCorona::activateLauncherMenu()
+ {
++    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
++        auto *focusedWindow = qGuiApp->focusWindow();
++        auto *screen = focusedWindow ? focusedWindow->screen() : m_screenPool->primaryScreen();
++        activateLauncherMenu(screen ? screen->name() : QString());
++        return;
++    }
++
+     auto message = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
+     auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message));
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
