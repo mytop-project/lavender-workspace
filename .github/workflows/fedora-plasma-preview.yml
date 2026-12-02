@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WORKSPACE_PACKAGING_REV: f32375b040190d981ba50639566cf277fd4ddfdf
+  WORKSPACE_PACKAGING_REV: 3bc3dddab6b620cdfc59a47bd1230ca61e8845b8
   MOBILE_PACKAGING_REV: 2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e
 
 jobs:
