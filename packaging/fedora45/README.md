@@ -33,6 +33,11 @@ configured locker and the launcher's private Plasma adapters. Use
 **Super+Escape** when the private Lock capability is unavailable. Stock
 Plasma continues to use its screen-lock service.
 
-The source patch and spec delta reapplied with zero fuzz. The
-resulting source tree is `7791b1aaaeeb48670b7011cb9e9097a1645d496a`.
-Package builds and runtime verification remain pending.
+New Mytop desktop profiles remember the number of screens they have
+initialized. If another monitor appears later, the shell adds its default
+taskbar without restoring panels removed from previously initialized screens.
+The primary screen still owns the tray. Existing custom profiles keep their
+current setup.
+
+The source patch and spec delta reapplied with zero fuzz. Package builds
+and runtime verification remain pending.
