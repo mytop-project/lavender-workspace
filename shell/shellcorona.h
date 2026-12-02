@@ -70,6 +70,7 @@ public:
      * Where to save global configuration that doesn't have anything to do with the scene (e.g. views)
      */
     KSharedConfig::Ptr applicationConfig();
+    QString layoutConfigFileName() const;
 
     int numScreens() const override;
     Q_INVOKABLE QRect screenGeometry(int id) const override;

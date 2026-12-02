@@ -33,6 +33,7 @@
 #include <QVariant>
 
 #include <KAboutData>
+#include <KConfig>
 #include <KCrash>
 #include <KDBusService>
 #include <KLocalizedString>
@@ -89,6 +90,11 @@ int main(int argc, char *argv[])
     // this variable controls whether to reconnect or exit if the compositor dies, given plasmashell does a lot of
     // bespoke wayland code disable for now. consider disabling when layer-shell lands
     qunsetenv("QT_WAYLAND_RECONNECT");
+    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
+    if (mytopSession) {
+        KConfig::setMainConfigName(QStringLiteral("mytop-env-plasmashellrc"));
+    }
+
     QApplication app(argc, argv);
 
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
@@ -110,7 +116,7 @@ int main(int argc, char *argv[])
     QAction quitMytopSession;
     QAction confirmMytopLogout;
     QPointer<QMessageBox> mytopLogoutPrompt;
-    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
+    if (mytopSession) {
         app.setProperty("_mytop_session_logout", QVariant::fromValue<QObject *>(&quitMytopSession));
         app.setProperty("_mytop_session_confirm_logout", QVariant::fromValue<QObject *>(&confirmMytopLogout));
         QObject::connect(&quitMytopSession, &QAction::triggered, &app, &QCoreApplication::quit);
@@ -198,7 +204,7 @@ int main(int argc, char *argv[])
         // Tells libnotificationmanager that we're the only true application that may own notification and job progress services
         qApp->setProperty("_plasma_dbus_master", true);
 
-        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app]() {
+        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app, mytopSession]() {
             // scene graphs errors come from a thread
             // even though we process them in the main thread, app.exit could still process these events
             static bool s_multipleInvokations = false;
@@ -210,7 +216,11 @@ int main(int argc, char *argv[])
             qCritical("Open GL context could not be created");
             auto configGroup = KSharedConfig::openConfig()->group(QStringLiteral("QtQuickRendererSettings"));
             if (configGroup.readEntry("SceneGraphBackend") != QLatin1String("software")) {
-                configGroup.writeEntry("SceneGraphBackend", "software", KConfigBase::Global | KConfigBase::Persistent);
+                auto writeFlags = KConfigBase::WriteConfigFlags(KConfigBase::Persistent);
+                if (!mytopSession) {
+                    writeFlags |= KConfigBase::Global;
+                }
+                configGroup.writeEntry("SceneGraphBackend", "software", writeFlags);
                 configGroup.sync();
                 QProcess::startDetached(QStringLiteral("plasmashell"), app.arguments());
             } else {
