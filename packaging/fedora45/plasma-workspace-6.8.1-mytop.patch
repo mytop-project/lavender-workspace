@@ -1317,7 +1317,7 @@ index fe6cef5..e1e70eb 100644
  void ShellCorona::loadDefaultLayout()
  {
  #if USE_SCRIPTING
-@@ -1131,28 +1167,7 @@
+@@ -1131,28 +1167,16 @@
      if (mytopDesktop) {
          script = u"mytop-desktop-layout"_s;
          // ScreenPool lists the primary output first.
@@ -1344,10 +1344,19 @@ index fe6cef5..e1e70eb 100644
 -            }
 -        )"_s;
 +        code = mytopPanelLayout(0);
++        if (QFile::exists(u"/usr/share/mytop-session/lavender-wallpaper.svg"_s)) {
++            code += uR"(
++                for (const desktop of desktops()) {
++                    desktop.wallpaperPlugin = "org.kde.image";
++                    desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
++                    desktop.writeConfig("Image", "file:///usr/share/mytop-session/lavender-wallpaper.svg");
++                }
++            )"_s;
++        }
      } else {
          script = m_testModeLayout;
          if (script.isEmpty()) {
-@@ -1189,12 +1204,40 @@
+@@ -1189,12 +1213,40 @@
          });
          if (!scriptEngine.evaluateScript(code, script)) {
              qCWarning(PLASMASHELL) << "failed to initialize layout properly:" << script;
@@ -1388,7 +1397,7 @@ index fe6cef5..e1e70eb 100644
  void ShellCorona::processUpdateScripts()
  {
  #if USE_SCRIPTING
-@@ -1501,6 +1544,7 @@
+@@ -1501,6 +1553,7 @@
      }
  
      m_screenReorderInProgress = false;
