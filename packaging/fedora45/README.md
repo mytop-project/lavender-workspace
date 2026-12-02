@@ -21,10 +21,12 @@ Fedora pins some of their dependencies to the full release. Use the
 [matching Plasma Mobile packaging](https://github.com/mytop-project/plasma-mobile/tree/packaging/fedora45/packaging/fedora45)
 for the mobile shell. The specs preserve Fedora's KWin package dependencies.
 The native Mytop session starts the Mytop compositor and Plasma Shell.
+The Workspace RPM installs a versioned marker beside plasmashell when both
+adapters are built, so the Mytop login can select the private connection.
 
 The source patch carries commits `a27798d`, `a7c4f5e`, `977661e`,
-`f5eb342`, `16260e9` and `31b265f` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
+`f5eb342`, `16260e9`, `31b265f` and `fc2e6c9` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
 source's Wayland-only model selection and Qt-generated private protocol
 code. The source patch and spec delta reapplied with zero fuzz. The
-resulting source tree was `ff9444d8fa2cd96862f8e1c163bb77d1148a7e95`.
+resulting source tree was `ee3d723bcaba4378107da98aa9c993f748029c01`.
 Package builds and runtime verification remain pending.

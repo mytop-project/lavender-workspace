@@ -38,3 +38,11 @@
  %cmake_build
  
  
+@@ -501,6 +505,7 @@
+ %{_kf6_bindir}/ksmserver
+ %{_kf6_bindir}/ksplashqml
+ %{_kf6_bindir}/plasmashell
++%{_kf6_bindir}/plasmashell.mytop-adapters-v1
+ %{_kf6_bindir}/plasmawindowed
+ %{_kf6_bindir}/plasma_session
+ %{_kf6_bindir}/plasma-apply-*
