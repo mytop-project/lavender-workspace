@@ -14,6 +14,7 @@
 #include "userfeedback.h"
 #endif
 
+#include <QAction>
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDBusConnection>
@@ -23,10 +24,13 @@
 #include <QDir>
 #include <QLoggingCategory>
 #include <QMessageBox>
+#include <QPointer>
 #include <QProcess>
+#include <QPushButton>
 #include <QQmlDebuggingEnabler>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
+#include <QVariant>
 
 #include <KAboutData>
 #include <KCrash>
@@ -100,6 +104,31 @@ int main(int argc, char *argv[])
     });
 
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("plasmashell"));
+
+    // In this session Mytop supervises plasmashell and ends the desktop when it exits.
+    // Only the shell process registers these actions, even when other apps inherit its environment.
+    QAction quitMytopSession;
+    QAction confirmMytopLogout;
+    QPointer<QMessageBox> mytopLogoutPrompt;
+    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
+        app.setProperty("_mytop_session_logout", QVariant::fromValue<QObject *>(&quitMytopSession));
+        app.setProperty("_mytop_session_confirm_logout", QVariant::fromValue<QObject *>(&confirmMytopLogout));
+        QObject::connect(&quitMytopSession, &QAction::triggered, &app, &QCoreApplication::quit);
+        QObject::connect(&confirmMytopLogout, &QAction::triggered, &app, [&app, &mytopLogoutPrompt] {
+            if (mytopLogoutPrompt) {
+                mytopLogoutPrompt->raise();
+                mytopLogoutPrompt->activateWindow();
+                return;
+            }
+            auto *prompt = new QMessageBox(QMessageBox::Question, i18n("Log Out"), i18n("End this Mytop desktop session?"), QMessageBox::Cancel);
+            prompt->setAttribute(Qt::WA_DeleteOnClose);
+            auto *logout = prompt->addButton(i18n("Log Out"), QMessageBox::AcceptRole);
+            prompt->setDefaultButton(QMessageBox::Cancel);
+            QObject::connect(logout, &QPushButton::clicked, &app, &QCoreApplication::quit);
+            mytopLogoutPrompt = prompt;
+            prompt->show();
+        });
+    }
 
     // The executable's path is added to the library/plugin paths.
     // This does not make much sense for plasmashell.

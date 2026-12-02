@@ -12,8 +12,10 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#include <QCoreApplication>
 #include <QDBusPendingCallWatcher>
 #include <QEventLoopLocker>
+#include <QVariant>
 
 #include <iostream>
 
@@ -24,6 +26,12 @@
 #include "libkworkspace_debug.h"
 
 using namespace Qt::StringLiterals;
+
+static QObject *mytopLogoutAction(bool confirm)
+{
+    const auto *app = QCoreApplication::instance();
+    return app ? app->property(confirm ? "_mytop_session_confirm_logout" : "_mytop_session_logout").value<QObject *>() : nullptr;
+}
 
 static void lockQuitUntilFinished(QDBusPendingCall pendingCall)
 {
@@ -85,12 +93,12 @@ SessionManagement::SessionManagement(QObject *parent)
 
 bool SessionManagement::canShutdown() const
 {
-    return canLogout() && SessionBackend::self()->canShutdown();
+    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canShutdown();
 }
 
 bool SessionManagement::canReboot() const
 {
-    return canLogout() && SessionBackend::self()->canReboot();
+    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canReboot();
 }
 
 bool SessionManagement::canLogout() const
@@ -145,6 +153,13 @@ void SessionManagement::requestLogoutPrompt()
 {
     if (qEnvironmentVariableIntValue("PLASMA_SESSION_GUI_TEST")) {
         std::cout << "show logout screen " << std::endl;
+        return;
+    }
+
+    if (auto *action = mytopLogoutAction(true)) {
+        if (canLogout()) {
+            QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
+        }
         return;
     }
 
@@ -219,6 +234,10 @@ void SessionManagement::requestLogout(ConfirmationMode confirmationMode)
     bool confirm = confirmationMode == ConfirmationMode::ForcePrompt;
     if (confirmationMode == ConfirmationMode::Default) {
         confirm = SessionBackend::self()->confirmLogout();
+    }
+    if (auto *action = mytopLogoutAction(confirm)) {
+        QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
+        return;
     }
     if (confirm) {
         LogoutPromptIface iface;
