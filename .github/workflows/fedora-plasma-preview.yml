@@ -12,13 +12,17 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WORKSPACE_PACKAGING_REV: f19d9c7a002372d1f68b66e890937ff244f46a21
-  MOBILE_PACKAGING_REV: 292c76d9f88ba7181605a08bea6f5efaf1ad2f3b
+  WORKSPACE_PACKAGING_REV: dc161e0074bca6c73d5bf58bfb1d9558dc7fedd2
+  MOBILE_PACKAGING_REV: 734f2ec2cb1f4c62fc74ef8473f69ea2f53611e4
 
 jobs:
   rpm:
     if: github.ref == 'refs/heads/unstable' || startsWith(github.ref, 'refs/heads/review/')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        plasma: ["6.8.3", "6.8.4"]
     container: fedora:45
     timeout-minutes: 120
     steps:
@@ -47,12 +51,14 @@ jobs:
           sparse-checkout: packaging/fedora45
       - name: Build and check the Fedora 45 preview packages
         shell: bash
+        env:
+          PLASMA_VERSION: ${{ matrix.plasma }}
         run: |
           bash workflow/packaging/fedora45/build-preview-rpms.sh \
             "$PWD/workspace-packaging" "$PWD/mobile-packaging" "$PWD/repository"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          name: mytop-fedora-45-x86_64-plasma-${{ matrix.plasma }}-preview
           path: repository/
           if-no-files-found: error
 
@@ -73,7 +79,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          name: mytop-fedora-45-x86_64-plasma-6.8.4-preview
           path: site/unstable/45/x86_64
       - name: Install the opt-in repository file
         run: cp packaging/fedora45/mytop-plasma-preview.repo site/
