@@ -1020,13 +1020,14 @@ index d756dab..bb90f2e 100644
  #include <KCrash>
  #include <KDBusService>
  #include <KLocalizedString>
-@@ -103,6 +108,11 @@ int main(int argc, char *argv[])
+@@ -103,6 +108,12 @@ int main(int argc, char *argv[])
      // The gains are minimal, disable until it's fixed.
      QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
  
 +    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
++    const bool mytopMobile = mytopSession && qEnvironmentVariable("MYTOP_PLASMA_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
 +    if (mytopSession) {
-+        KConfig::setMainConfigName(QStringLiteral("mytop-env-plasmashellrc"));
++        KConfig::setMainConfigName(mytopMobile ? QStringLiteral("mytop-lilac-plasmashellrc") : QStringLiteral("mytop-env-plasmashellrc"));
 +    }
 +
      QApplication app(argc, argv);
@@ -1417,9 +1418,8 @@ index fe6cef5..e1e70eb 100644
       * Execute any update script
 --- a/shell/main.cpp
 +++ b/shell/main.cpp
-@@ -163,2 +163,7 @@
+@@ -163,2 +163,6 @@
 +    if (mytopSession) {
-+        const bool mytopMobile = qEnvironmentVariable("MYTOP_PLASMA_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
 +        aboutData.setDisplayName(mytopMobile ? i18n("Lilac") : i18n("Lavender"));
 +        aboutData.setShortDescription(i18n("Part of Onii Rainbow by Onii Mediaworks. Based on KDE Plasma."));
 +    }
