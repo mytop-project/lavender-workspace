@@ -60,6 +60,7 @@ target_link_libraries(kickerplugin PRIVATE
                       Qt::Core
                       Qt::Qml
                       Qt::Quick
+                      Qt::WaylandClient
                       Plasma::Activities
                       Plasma::ActivitiesStats
                       KF6::ConfigCore
@@ -84,6 +85,7 @@ endif()
 qt_generate_wayland_protocol_client_sources(kickerplugin
     FILES
         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mytop-shell-lock-v1.xml"
     ${private_code_option}
 )
 

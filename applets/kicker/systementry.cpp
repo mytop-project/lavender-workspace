@@ -6,15 +6,53 @@
 
 #include "systementry.h"
 
+#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusPendingCall>
+#include <QtWaylandClient/QWaylandClientExtensionTemplate>
 
 #include <KAuthorized>
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
+#include <KWindowSystem>
 #include <sessionmanagement.h>
+
+#include "qwayland-mytop-shell-lock-v1.h"
+
+namespace
+{
+
+bool isMytopNativeSession()
+{
+    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-plasma");
+}
+
+class MytopShellLock : public QWaylandClientExtensionTemplate<MytopShellLock>, public QtWayland::mytop_shell_lock_v1
+{
+    Q_OBJECT
+
+public:
+    MytopShellLock()
+        : QWaylandClientExtensionTemplate(1)
+    {
+        setParent(QCoreApplication::instance());
+        initialize();
+    }
+};
+
+MytopShellLock *mytopShellLock()
+{
+    if (!KWindowSystem::isPlatformWayland()) {
+        return nullptr;
+    }
+    // Use plasmashell's existing Qt Wayland connection, which may carry the private Mytop globals.
+    static auto *const extension = new MytopShellLock;
+    return extension;
+}
+
+}
 
 int SystemEntry::s_instanceCount = 0;
 SessionManagement *SystemEntry::s_sessionManagement = nullptr;
@@ -84,8 +122,15 @@ void SystemEntry::refresh()
 
     switch (m_action) {
     case LockSession: {
-        valid = s_sessionManagement->canLock();
-        QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh);
+        if (isMytopNativeSession()) {
+            if (auto *extension = mytopShellLock()) {
+                valid = extension->isActive();
+                QObject::connect(extension, &QWaylandClientExtension::activeChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
+            }
+        } else {
+            valid = s_sessionManagement->canLock();
+            QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
+        }
         break;
     }
     case LogoutSession: {
@@ -320,7 +365,15 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
 
     switch (m_action) {
     case LockSession:
-        s_sessionManagement->lock();
+        if (isMytopNativeSession()) {
+            auto *extension = mytopShellLock();
+            if (!extension || !extension->isActive()) {
+                return false;
+            }
+            extension->lock();
+        } else {
+            s_sessionManagement->lock();
+        }
         break;
     case LogoutSession:
         s_sessionManagement->requestLogout();
@@ -351,3 +404,5 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
 }
 
 #include "moc_systementry.cpp"
+
+#include "systementry.moc"
