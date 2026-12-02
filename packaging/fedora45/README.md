@@ -16,7 +16,7 @@ Its SHA-256 is
    and [wlr-protocols-devel](https://packages.fedoraproject.org/pkgs/wlr-protocols/wlr-protocols-devel/fedora-45.html).
 
 The spec retains the Fedora package names and uses release
-`3.mytop.1.fc45`. Keep matching Workspace subpackages together because
+`3.mytop.2.fc45`. Keep matching Workspace subpackages together because
 Fedora pins some of their dependencies to the full release. Use the
 [matching Plasma Mobile packaging](https://github.com/mytop-project/plasma-mobile/tree/packaging/fedora45/packaging/fedora45)
 for the mobile shell. The specs preserve Fedora's KWin package dependencies.
