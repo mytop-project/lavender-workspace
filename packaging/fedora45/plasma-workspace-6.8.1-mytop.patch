@@ -1406,3 +1406,12 @@ index fe6cef5..e1e70eb 100644
  
      /**
       * Execute any update script
+--- a/shell/main.cpp
++++ b/shell/main.cpp
+@@ -163,2 +163,6 @@
++    if (mytopSession) {
++        aboutData.setDisplayName(i18n("Lavender"));
++        aboutData.setShortDescription(i18n("Lavender desktop preview based on KDE Plasma"));
++    }
+     KAboutData::setApplicationData(aboutData);
+     KCrash::initialize();
