@@ -1538,3 +1538,51 @@ diff --git a/shell/dbus/org.kde.PlasmaShell.xml b/shell/dbus/org.kde.PlasmaShell
      </method>
  
      <method name="wallpaper">
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -290,7 +290,7 @@
+     void setupWaylandIntegration();
+     void executeSetupPlasmoidScript(Plasma::Containment *containment, Plasma::Applet *applet);
+     void checkAllDesktopsUiReady();
+-    bool activateLauncherMenu(const QString &screenName);
++    bool activateLauncherMenu(const QString &screenName, bool onlyOnScreen = false);
+ 
+     void setupLookAndFeel();
+     void handleColorRequestedFromDBus(const QDBusMessage &msg);
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -3067,10 +3067,10 @@
+ 
+ bool ShellCorona::activateLauncherMenuOnOutput(const QString &screenName)
+ {
+-    return inMytopSession() && activateLauncherMenu(screenName);
+-}
+-
+-bool ShellCorona::activateLauncherMenu(const QString &screenName)
++    return inMytopSession() && activateLauncherMenu(screenName, true);
++}
++
++bool ShellCorona::activateLauncherMenu(const QString &screenName, bool onlyOnScreen)
+ {
+     auto activateLauncher = [](Plasma::Applet *applet) -> bool {
+         const auto provides = applet->pluginMetaData().value(u"X-Plasma-Provides", QStringList());
+@@ -3082,6 +3082,9 @@
+     };
+ 
+     const auto screenOpt = m_screenPool->idForName(screenName);
++    if (onlyOnScreen && !screenOpt) {
++        return false;
++    }
+     const uint screenId = screenOpt.value_or(0);
+ 
+     QList<Plasma::Containment *> conts = containments();
+@@ -3099,6 +3102,9 @@
+     });
+ 
+     for (auto *cont : std::as_const(conts)) {
++        if (onlyOnScreen && cont->screen() != screenId) {
++            continue;
++        }
+         const auto applets = cont->applets();
+         for (auto applet : applets) {
+             if (activateLauncher(applet)) {
