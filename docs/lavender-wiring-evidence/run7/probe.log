@@ -1,0 +1,59 @@
+--- versions
+lavender-session-0.1-16.1.unstable.fc45.x86_64
+lavender-shell-6.8.3-1.lavender.1.1.fc45.x86_64
+mytop-compositor-0.1-16.1.unstable.fc45.x86_64
+mytop-session-common-0.1-16.1.unstable.fc45.x86_64
+lavender-workspace-6.8.3-1.lavender.1.1.fc45.x86_64
+kscreen-6.8.4-1.fc45.x86_64
+libkscreen-6.8.3-1.fc45.x86_64
+plasma-workspace-6.8.3-1.fc45.x86_64
+kwin-6.8.3-2.fc45.x86_64
+--- names
+UP   org.kde.plasmashell
+NONE org.kde.kglobalaccel
+NONE org.kde.KWin
+NONE org.freedesktop.ScreenSaver
+NONE org.kde.screensaver
+NONE org.kde.Solid.PowerManagement
+act  org.kde.krunner
+UP   org.kde.StatusNotifierWatcher
+UP   org.freedesktop.Notifications
+UP   org.freedesktop.portal.Desktop
+UP   org.kde.kded6
+UP   org.kde.kdeconnect
+UP   org.freedesktop.secrets
+NONE org.kde.polkit-kde-authentication-agent-1
+--- globals count/absent
+ext_idle_notifier_v1 kde_output_order_v1 wl_compositor wl_data_device_manager wl_output wl_seat wl_shm wl_subcompositor wp_cursor_shape_manager_v1 wp_fractional_scale_manager_v1 wp_viewporter xdg_activation_v1 xdg_wm_base zwlr_layer_shell_v1 zwp_idle_inhibit_manager_v1 zwp_pointer_constraints_v1 zwp_primary_selection_device_manager_v1 zwp_relative_pointer_manager_v1 zxdg_decoration_manager_v1 zxdg_exporter_v2 zxdg_importer_v2 zxdg_output_manager_v1 
+NONE zwlr_output_manager_v1
+NONE kde_output_device_v2
+NONE kde_output_management_v2
+NONE zwlr_output_power_manager_v1
+NONE org_kde_kwin_dpms
+NONE zwp_text_input_manager_v3
+NONE zwlr_data_control_manager_v1
+NONE ext_data_control_manager_v1
+NONE org_kde_plasma_shell
+NONE zkde_screencast_unstable_v1
+NONE org_kde_kwin_fake_input
+NONE zwp_keyboard_shortcuts_inhibit_manager_v1
+NONE zwp_virtual_keyboard_manager_v1
+NONE zwp_input_method_manager_v2
+NONE wp_presentation
+NONE xdg_toplevel_icon_manager_v1
+NONE zwp_tablet_manager_v2
+NONE wp_security_context_manager_v1
+--- fresh-profile config roots
+dconf
+gtk-3.0
+gtk-4.0
+kactivitymanagerdrc
+kactivitymanagerd-statsrc
+kconf_updaterc
+kdeconnect
+kded5rc
+ktimezonedrc
+libaccounts-glib
+.gtkrc-2.0
+.local
+.var

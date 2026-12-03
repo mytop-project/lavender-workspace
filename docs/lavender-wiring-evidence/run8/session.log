@@ -1,0 +1,59 @@
+00:00:00.000 [INFO] [backend/backend.c:342] Loading user-specified backends due to WLR_BACKENDS: wayland
+00:00:00.000 [INFO] [backend/wayland/backend.c:587] Creating wayland backend
+00:00:00.002 [INFO] [util/env.c:25] Loading WLR_RENDERER option: pixman
+00:00:00.002 [INFO] [render/pixman/renderer.c:328] Creating pixman renderer
+00:00:00.002 [INFO] [backend/wayland/backend.c:446] Starting Wayland backend
+00:00:00.013 [INFO] [../main.c:782] Display WL-1: mode=1280x720@0, scale=1.00, transform=0, logical=1280x720 at 0,0
+00:00:00.013 [INFO] [../main.c:6100] Display layout after backend startup:
+00:00:00.013 [INFO] [../main.c:782] Display WL-1: mode=1280x720@0, scale=1.00, transform=0, logical=1280x720 at 0,0
+00:00:00.013 [INFO] [../main.c:6121] Mytop compositor listening on wayland-0
+WAYLAND_DISPLAY=wayland-0
+00:00:00.014 [INFO] [../main.c:1877] Started /usr/share/mytop-session/mytop-lavender-shell with a private Wayland connection
+00:00:00.014 [INFO] [../main.c:1905] Started desktop session /usr/share/mytop-session/mytop-lavender-shell
+00:00:00.014 [INFO] [../output_order.c:38] Lavender primary display: WL-1
+00:00:00.014 [INFO] [../output_order.c:49] Lavender display order [0]: WL-1 (enabled, priority 0)
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.1' (uid=1000 pid=1977241 comm="/usr/lib/lavender/bin/plasmashell -platform waylan" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.2' (uid=1000 pid=1977269 comm="/usr/libexec/xdg-desktop-portal" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.2' (uid=1000 pid=1977269 comm="/usr/libexec/xdg-desktop-portal" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.2' (uid=1000 pid=1977269 comm="/usr/libexec/xdg-desktop-portal" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.kde.ActivityManager' requested by ':1.1' (uid=1000 pid=1977241 comm="/usr/lib/lavender/bin/plasmashell -platform waylan" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.6' (uid=1000 pid=1977295 comm="/usr/libexec/xdg-desktop-portal-gtk" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[1977315]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1000 pid=1977295 comm="/usr/libexec/xdg-desktop-portal-gtk" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+dbus-daemon[1977315]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+
+(/usr/libexec/xdg-desktop-portal:1977269): xdg-desktop-portal-WARNING **: 12:45:04.168: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:1977269): xdg-desktop-portal-WARNING **: 12:45:04.168: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:1977269): xdg-desktop-portal-WARNING **: 12:45:04.168: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.kde' requested by ':1.2' (uid=1000 pid=1977269 comm="/usr/libexec/xdg-desktop-portal" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.kde.ActivityManager'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.kde'
+
+(/usr/libexec/xdg-desktop-portal:1977269): xdg-desktop-portal-WARNING **: 12:45:04.308: Failed to connect to PipeWire: Couldn't connect to PipeWire
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.kwallet' requested by ':1.2' (uid=1000 pid=1977269 comm="/usr/libexec/xdg-desktop-portal" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.kwallet'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.kde.kdeconnect' requested by ':1.1' (uid=1000 pid=1977241 comm="/usr/lib/lavender/bin/plasmashell -platform waylan" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.kde.kdeconnect'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.kde.kded6' requested by ':1.1' (uid=1000 pid=1977241 comm="/usr/lib/lavender/bin/plasmashell -platform waylan" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.freedesktop.Notifications' requested by ':1.15' (uid=1000 pid=1977470 comm="/usr/bin/kdeconnectd" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.kde.kded6'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='ca.desrt.dconf' requested by ':1.19' (uid=1000 pid=1977482 comm="/usr/bin/kded6" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'ca.desrt.dconf'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.bluez.obex' requested by ':1.16' (uid=1000 pid=1977482 comm="/usr/bin/kded6" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.bluez.obex'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Successfully activated service 'org.freedesktop.Notifications'
+dbus-daemon[1977236]: [session uid=1000 pid=1977236 pidfd=5] Activating service name='org.kde.KSplash' requested by ':1.1' (uid=1000 pid=1977241 comm="/usr/lib/lavender/bin/plasmashell -platform waylan" label="unconfined_u:unconfined_r:spc_t:s0")
+dbus[1977241]: arguments to dbus_pending_call_block() were incorrect, assertion "pending != NULL" failed in file ../dbus/dbus-pending-call.c line 768.
+This is normally a bug in some application using the D-Bus library.
+
+  D-Bus not built with -rdynamic so unable to print a backtrace
+00:01:00.940 [INFO] [../main.c:5680] Desktop shell did not exit after SIGTERM, stopping it
+KCrash: Attempting to start /usr/bin/kded6
+KCrash: Application 'kded6' crashing... crashRecursionCounter = 2

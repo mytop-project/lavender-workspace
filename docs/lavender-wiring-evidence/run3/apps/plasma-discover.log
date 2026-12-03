@@ -1,0 +1,50 @@
+invalid kns backend! "/usr/share/knsrcfiles/aurorae.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "aurorae.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/kwineffect.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "kwineffect.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/kwinscripts.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "kwinscripts.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/kwinswitcher.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "kwinswitcher.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/window-decorations.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "window-decorations.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/ksplash.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "ksplash.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/colorschemes.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "colorschemes.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/icons.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "icons.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/kfontinst.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "kfontinst.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/lookandfeel.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "lookandfeel.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/plasma-themes.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "plasma-themes.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/plasmoids.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "plasmoids.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/wallpaper-mobile.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "wallpaper-mobile.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/wallpaper.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "wallpaper.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/wallpaperplugin.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "wallpaperplugin.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/xcursor.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "xcursor.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/comic.knsrc" because: "Skipping Plasma categories outside of Plasma."
+Invalidated backend, deactivating "comic.knsrc"
+org.kde.plasma.libdiscover: OdrsReviewsBackend: Fetch ratings: true
+adding empty sources model QStandardItemModel(0x55c5e8f29e50)
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+qrc:/qt/qml/org/kde/discover/qml/DiscoverWindow.qml:130:9: Unable to assign int to QVariantList
+qt.qml.propertyCache.append: Member focusPolicy of the object CarouselPageIndicator_QMLTYPE_353 overrides a member of the base object. Consider renaming it or adding final or override specifier
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+packagekitqt.offline: Cannot process "org.freedesktop.PackageKit" as "org.freedesktop.PackageKit.Offline"
+Transaction error: "Failed to obtain authentication." PackageKit::Transaction(0x7fd7b8613330)
+org.kde.plasma.discover: couldn't open file "/tmp/lavrun/3/home/.local/share/lavender/nested/cache/discover/featured-5.9.json" "No such file or directory"
+
+(process:1935978): GLib-CRITICAL **: 12:31:36.125: g_error_free: assertion 'error != NULL' failed
+Fwupd Error 4 Failed to obtain auth
+QIODevice::read (QSslSocket): device not open
+exit=124

@@ -1,0 +1,66 @@
+--- time to shell ready (s since probe start; session started ~25 s earlier)
+evaluateScript ok at +1s
+--- KSplash waitforname alive?
+1939706 bash -c source /var/home/rootless/.distrobox-homes/ai-host/.claude/shell-snapshots/snapshot-bash-1796318781563-a
+1940326 /usr/bin/plasma_waitforname org.kde.KSplash
+--- ALL wayland globals (public connection)
+interface: 'wl_shm',                                     version:  2, name:  1;interface: 'wl_seat',                                    version:  9, name:  2;interface: 'ext_idle_notifier_v1',                       version:  2, name:  3;interface: 'zwp_idle_inhibit_manager_v1',                version:  1, name:  4;interface: 'zwp_relative_pointer_manager_v1',            version:  1, name:  5;interface: 'xdg_wm_base',                                version:  6, name:  6;interface: 'xdg_activation_v1',                          version:  1, name:  7;interface: 'wp_cursor_shape_manager_v1',                 version:  1, name:  8;interface: 'zxdg_decoration_manager_v1',                 version:  1, name:  9;interface: 'zwlr_layer_shell_v1',                        version:  5, name: 10;interface: 'zxdg_exporter_v2',                           version:  1, name: 11;interface: 'zxdg_importer_v2',                           version:  1, name: 12;interface: 'wl_compositor',                              version:  5, name: 13;interface: 'wl_subcompositor',                           version:  1, name: 14;interface: 'wp_viewporter',                              version:  1, name: 15;interface: 'wp_fractional_scale_manager_v1',             version:  1, name: 16;interface: 'wl_data_device_manager',                     version:  3, name: 17;interface: 'zwp_primary_selection_device_manager_v1',    version:  1, name: 18;interface: 'zxdg_output_manager_v1',                     version:  3, name: 19;interface: 'kde_output_order_v1',                        version:  1, name: 20;interface: 'zwp_pointer_constraints_v1',                 version:  1, name: 27;interface: 'wl_output',                                  version:  4, name: 28;
+--- kglobalacceld platform plugins
+ls: cannot access '/usr/lib64/qt6/plugins/org.kde.kglobalacceld.platforms': No such file or directory
+ls: cannot access '/usr/lib64/qt6/plugins/kf6/org.kde.kglobalacceld.platforms': No such file or directory
+/usr/lib64/libKGlobalAccelD.so.0
+/usr/lib64/libKGlobalAccelD.so.6.8.3
+--- kded available modules
+appmenu.so audioshortcutsservice.so baloosearchmodule.so bluedevil.so browserintegrationflatpakintegrator.so browserintegrationreminder.so desktopnotifier.so device_automounter.so devicenotifications.so donationmessage.so filenamesearchmodule.so freespacenotifier.so geotimezoned.so gtkconfig.so inotify.so kameleon.so kded_accounts.so kded_bolt.so kded_plasma_welcome.so ktimezoned.so kwrited.so lookandfeelautoswitcher.so mprisservice.so networkmanagement.so oom_notifier.so plasma_accentcolor_service.so plasma_session_shortcuts.so plasmavault.so printmanager.so remotenotifier.so screenreader.so smart.so smbwatcher.so soliduiserver.so statusnotifierwatcher.so trashdirnotify.so wpad_detector.so 
+--- portal: settings read
+(<<uint32 2>>,)
+(<<(0.23921568691730499, 0.68235296010971069, 0.91372549533843994)>>,)
+--- portal interfaces
+  interface org.freedesktop.portal.Notification {   interface org.freedesktop.portal.Account {   interface org.freedesktop.portal.Inhibit {   interface org.freedesktop.portal.Print {   interface org.freedesktop.portal.Settings {   interface org.freedesktop.portal.OpenURI {   interface org.freedesktop.portal.Wallpaper {   interface org.freedesktop.portal.InputCapture {   interface org.freedesktop.portal.GlobalShortcuts {   interface org.freedesktop.portal.Secret {   interface org.freedesktop.portal.Background {   interface org.freedesktop.portal.FileChooser { 
+--- portal backends picked (journal-less): portals.conf resolution
+/usr/lib/lavender/share/xdg-desktop-portal/:
+mytop-lavender-portals.conf
+
+/usr/share/xdg-desktop-portal/:
+kde-portals.conf
+portals
+--- GlobalShortcuts portal
+(<uint32 1>,)
+--- kscreen-doctor -o
+--- start powerdevil 15s (no input; host logind untouched except passive reads)
+--- start kscreen osd service / krunner / ksystemstats via activation
+org.kde.krunner 
+--- OSD
+NAME                                TYPE      SIGNATURE  RESULT/VALUE FLAGS
+org.freedesktop.DBus.Introspectable interface -          -            -
+.Introspect                         method    -          s            -
+org.freedesktop.DBus.Peer           interface -          -            -
+.GetMachineId                       method    -          s            -
+.Ping                               method    -          -            -
+org.freedesktop.DBus.Properties     interface -          -            -
+.Get                                method    ss         v            -
+.GetAll                             method    s          a{sv}        -
+.Set                                method    ssv        -            -
+.PropertiesChanged                  signal    sa{sv}as   -            -
+org.kde.osdService                  interface -          -            -
+--- plasmashell global accel registrations
+NAME                                TYPE      SIGNATURE RESULT/VALUE FLAGS
+org.freedesktop.DBus.Introspectable interface -         -            -
+.Introspect                         method    -         s            -
+org.freedesktop.DBus.Peer           interface -         -            -
+.GetMachineId                       method    -         s            -
+--- powerdevil log
+Could not load a session backend. Session management operations such as shutdown will not be operational. This is a setup issue.
+org.kde.powerdevil: Could not query keyboard backlight brightness "The name org.freedesktop.UPower was not provided by any .service files"
+Watching for DPMS state changes unimplemented
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'org.kde.org_kde_powerdevil'")
+org.kde.powerdevil: org.kde.powerdevil.discretegpuhelper.hasdualgpu failed
+org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed ""
+org.kde.powerdevil: org.kde.powerdevil.backlighthelper.brightness failed 4
+virtual QStringList Solid::Backends::UPower::UPowerManager::allDevices()  error:  QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.UPower was not provided by any .service files")
+Couldn't start kglobalaccel from org.kde.kglobalaccel.service: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.kde.kglobalaccel was not provided by any .service files")
+virtual QStringList Solid::Backends::UPower::UPowerManager::allDevices()  error:  QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.UPower was not provided by any .service files")
+org.kde.powerdevil: Handle button events action could not check for screen configuration
+org.kde.powerdevil: org.kde.powerdevil.chargethresholdhelper.getthreshold failed ""
+--- names after
+ca.desrt.dconf com.canonical.Unity org.a11y.Bus org.bluez.obex org.freedesktop.DBus org.freedesktop.Notifications org.freedesktop.PowerManagement org.freedesktop.PowerManagement.Inhibit org.freedesktop.background.Monitor org.freedesktop.impl.portal.PermissionStore org.freedesktop.impl.portal.desktop.gtk org.freedesktop.impl.portal.desktop.kde org.freedesktop.impl.portal.desktop.kwallet org.freedesktop.impl.portal.desktop.plasmanotify org.freedesktop.portal.Desktop org.freedesktop.portal.Documents org.freedesktop.secrets org.gtk.Settings org.kde.ActivityManager org.kde.GtkConfig org.kde.JobViewServer org.kde.ScreenBrightness org.kde.Solid.PowerManagement org.kde.Solid.PowerManagement.PolicyAgent org.kde.StatusNotifierHost-1939888 org.kde.StatusNotifierWatcher org.kde.kappmenu org.kde.kdeconnect org.kde.kdeconnect.daemon org.kde.kded6 org.kde.klipper org.kde.krunner org.kde.ksecretd org.kde.kuiserver org.kde.org_kde_powerdevil org.kde.plasma-welcome org.kde.plasma.browser.integration org.kde.plasmanetworkmanagement org.kde.plasmashell org.kde.plasmashell.accentColor org.kde.runners.activities org.kde.runners.baloo org.kde.secretservicecompat 

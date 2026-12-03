@@ -1,0 +1,73 @@
+--- audio (host sockets linked read-only use)
+Could not connect to PipeWire
+Connection failure: Connection refused
+pa_context_connect() failed: Connection refused
+--- tray / applets via script
+s "org.kde.plasma.kickoff\norg.kde.plasma.taskmanager\norg.kde.plasma.systemtray\n  tray extra=org.kde.kdeconnect,org.kde.plasma.vault,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.networkmanagement,org.kde.plasma.printmanager,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.plasma.bluetooth,org.kde.kscreen known=org.kde.kdeconnect,org.kde.plasma.vault,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.networkmanagement,org.kde.plasma.printmanager,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.plasma.bluetooth,org.kde.kscreen hidden= shown=\norg.kde.plasma.digitalclock"
+--- systemtray ids
+as 0
+b true
+--- start background apps likely in tray: kdeconnect indicator, discover notifier, xembedsniproxy
+as 1 ":1.47/StatusNotifierItem"
+## ind
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'org.kde.kdeconnect-indicator'")
+## disc
+timeout: failed to run command ‘plasma-discover-notifier’: No such file or directory
+## xsni
+kde.xembedsniproxy: failed to claim ownership of Systray Manager
+--- bluedevil / nm reachability (read-only)
+Too few arguments.
+Usage: bluedevil-sendfile [options]
+Failed to get credentials: No such device or address
+Failed to get credentials: No such device or address
+Failed to get credentials: No such device or address
+--- shell crash / log
+--- config files written
+.local/share/lavender/nested/cache/ksvg-elements
+.local/share/lavender/nested/cache/discover/qmlcache/ae5768159022f4bed216c910d3b1ddb176a5db95.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/fdeeb4890a04d1a9333d79812f84dc7ec955d297.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/7390abf18bd3521f76b1e3baaeb80c5a293d798f.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/4b96cbdc77be358b50c5beeafd7cb2e1a67b8380.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/60108529ef49ec47fca862f0ad18efe2d4912ef4.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/8b93d5f682905a07f8b68e3fe1d3e804ed27e0fa.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/f2e09c204c4b65420992d3c30e70541ceeb29138.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/18e3c254769d7ec7361acce637f3aca0beb29052.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/cd04a8bb2c99ba1d923f7da446f8f3333a453a04.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/bff6a68a1720f11a8645c381c9efafbc8078c17b.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/00660f3fa7cb75d5e21b0973508602e6389a25b0.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/cc83466eec6c4bee2839861661f6b00b7756d14a.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/3f7f6dfe9f64600c5382a7c80f8721a592806d68.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/1fcf2295f31af1daa4880200ebec0ddd59b53e77.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/28adee6430b9ef8a5819667cdf131e6ad9ca54fb.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/0195f5bb6a60819a5dc4c8924de178cdf7d1041b.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/0d9b74b24d026bebe4096315f88f28c1ccc94827.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/c321872dc98eb1a65aa0d4f8a96deaa4c2970659.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/72008eb647371fd908572aaf8ab21ba3da92cd55.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/a76bc2ad22e69e8d08221c99183a8ce160bef146.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/4b40ee389653c63be3e1feeaeba6a52761e8ebf2.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/cdbf862fdbf8be79903103efbaf93333fa82c2fa.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/38e21fb08a66b310595a6225cde7b8a9bfcdd5fc.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/9ef7b282f5d8edbe06e86e96a1268c465cb3f542.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/f80ea1eeb13ec3328c9a6d7ba4a595aedc725cd0.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/97eceec6509bec9efd28323c9debfcf7470b496b.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/7f19344a603bbfc41a0305e03d3012975d6be1e3.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/9accb10e14aa10f93ce9be219e55d7bd72e9298b.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/246a756a3aa9a6f529ed2acd94de7495e821c29a.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/13c30671f8f55448926654040174e376b053573b.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/7c199612e0417ead83dbf0bfe4ba5f7380f0b7c2.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/dcf54aa56ad4b44556f099c22dda2666dcf84eeb.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/ae717d47b5cb8f9bf9ca4431c16c49b88a7835a0.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/7a1818b8701e6ec24c34f2865ea8ccfa1749c582.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/e492a26ab5d4dbff91dc07493b3755a9669e4e21.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/c953ff217ce21c66b4d9c2cf5ac0a808eb011786.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/229200a8d84b30d0b3126f6ccc21bc422e4be24f.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/187de502afbbc8c4a651219bd787859c69a4fb68.qmlc
+.local/share/lavender/nested/cache/discover/qmlcache/22c4c14762f0b0f81300ba61df9ac84eb1f0b65f.qmlc
+--- appletsrc
+[ScreenMapping]
+--- stock config untouched? files in real ~/.config modified in last 3 min
+/home/rootless/.config
+/home/rootless/.config/kwinrulesrc
+/home/rootless/.config/kwinrc
+/home/rootless/.local/share
+/home/rootless/.local/share/containers/storage

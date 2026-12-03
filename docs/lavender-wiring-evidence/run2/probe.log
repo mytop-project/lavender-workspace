@@ -1,0 +1,112 @@
+--- env of plasmashell
+<harness>/probe2.sh: line 2: /proc/1930285/environ: Permission denied
+MYTOP_LAVENDER_EXT_WORKSPACE=1
+XDG_CONFIG_DIRS=/usr/lib/lavender/etc/xdg:/etc/xdg
+XDG_MENU_PREFIX=plasma-
+XDG_DATA_HOME=/tmp/lavrun/2/home/.local/share/lavender/nested/data
+XDG_CONFIG_HOME=/tmp/lavrun/2/home/.local/share/lavender/nested/config
+LAVENDER_PREFIX=/usr/lib/lavender
+XDG_SESSION_DESKTOP=mytop-native-lavender
+XDG_SESSION_TYPE=wayland
+MYTOP_LAVENDER_NESTED=1
+MYTOP_LAVENDER_PRIVATE_BUS=1
+HOME=/tmp/lavrun/2/home
+XDG_CURRENT_DESKTOP=Mytop-Lavender:Mytop:KDE
+WAYLAND_DISPLAY=wayland-0
+WAYLAND_SOCKET=3
+XDG_CACHE_HOME=/tmp/lavrun/2/home/.local/share/lavender/nested/cache
+MYTOP_LAVENDER_SHELL_PLUGIN=org.kde.plasma.desktop
+MYTOP_LAVENDER_WLR_TASKS=1
+XDG_STATE_HOME=/tmp/lavrun/2/home/.local/share/lavender/nested/state
+MYTOP_LAVENDER_EXEC=/usr/lib/lavender/bin/plasmashell
+XDG_RUNTIME_DIR=/tmp/lavrun/2/run
+XDG_DATA_DIRS=/usr/lib/lavender/share:/usr/local/share:/usr/share
+PATH=/usr/lib/lavender/bin:/tmp/lavrun/2/bin:/usr/local/bin:/usr/bin:/bin
+DBUS_SESSION_BUS_ADDRESS=<private>
+QT_PLUGIN_PATH=/usr/lib/lavender/lib64/qt6/plugins
+LAVENDER_SESSION=1
+LAVENDER_HOST_CONFIG_HOME=/tmp/lavrun/2/home/.config
+--- bus names (all, with owners)
+NAME ca.desrt.dconf com.canonical.Unity com.google.code.AccountsSSO.SingleSignOn com.nokia.SingleSignOn.Backup org.a11y.Bus org.bluez.obex org.fedoraproject.Config.Printing org.flatpak.Authenticator.Oci org.freedesktop.ColorHelper org.freedesktop.DBus org.freedesktop.FileManager1 org.freedesktop.Flatpak org.freedesktop.Notifications org.freedesktop.background.Monitor org.freedesktop.impl.portal.PermissionStore org.freedesktop.impl.portal.desktop.gtk org.freedesktop.impl.portal.desktop.kde org.freedesktop.impl.portal.desktop.kwallet org.freedesktop.impl.portal.desktop.plasmanotify org.freedesktop.portal.Desktop org.freedesktop.portal.Documents org.freedesktop.portal.Flatpak org.freedesktop.secrets org.freedesktop.systemd1 org.gtk.GLib.PACRunner org.gtk.Settings org.kde.ActivityManager org.kde.GtkConfig org.kde.JobViewServer org.kde.KIOFuse org.kde.KSplash org.kde.LogoutPrompt org.kde.NightTime org.kde.Shutdown org.kde.Spectacle org.kde.StatusNotifierHost-1930472 org.kde.StatusNotifierWatcher org.kde.fontinst org.kde.kappmenu org.kde.kdeconnect org.kde.kdeconnect.daemon org.kde.kded6 org.kde.kiod6 org.kde.kioexecd6 org.kde.klipper org.kde.kmtpd5 org.kde.kpasswdserver6 org.kde.krunner org.kde.kscreen.osdService org.kde.ksecretd org.kde.kssld6 org.kde.ksystemstats1 org.kde.kuiserver org.kde.kwalletd5 org.kde.kwalletd6 org.kde.kwalletmanager org.kde.plasma-welcome org.kde.plasma.browser.integration org.kde.plasmanetworkmanagement org.kde.plasmashell org.kde.plasmashell.accentColor org.kde.runners.activities org.kde.runners.baloo org.kde.secretprompter org.kde.secretservicecompat org.kde.spectacle 
+--- key names present?
+none org.kde.plasmashell
+none org.kde.StatusNotifierWatcher
+none org.kde.kglobalaccel
+none org.kde.KWin
+none org.freedesktop.ScreenSaver
+none org.kde.screensaver
+none org.kde.krunner
+none org.kde.osdService
+none org.kde.Solid.PowerManagement
+none org.freedesktop.PowerManagement
+none org.kde.KScreen
+none org.kde.kscreen
+none org.freedesktop.Notifications
+none org.kde.KWinWrapper
+none org.kde.kded6
+none org.freedesktop.portal.Desktop
+none org.kde.ActivityManager
+none org.kde.kwalletd6
+none org.freedesktop.secrets
+none org.kde.kdeconnect
+none org.kde.polkit-kde-authentication-agent-1
+none org.kde.keyboard
+none org.kde.KCMHelper
+none org.kde.Solid.PowerManagement.PolicyAgent
+none org.freedesktop.login1
+none org.freedesktop.UPower
+none org.bluez
+none org.freedesktop.NetworkManager
+--- ext-run: system bus reachable?
+NAME                                        PID PROCESS USER CONNECTION    UNIT SESSION DESCRIPTION
+:1.102                                        - -       -    -             -    -       -
+:1.103                                        - -       -    -             -    -       -
+--- kded loaded modules
+as 33 "trashdirnotify" "smbwatcher" "plasma_accentcolor_service" "statusnotifierwatcher" "networkmanagement" "plasmavault" "baloosearchmodule" "kded_bolt" "gtkconfig" "kded_plasma_welcome" "kwrited" "ktimezoned" "plasma_session_shortcuts" "wpad_detector" "printmanager" "kded_accounts" "devicenotifications" "smart" "freespacenotifier" "inotify" "kameleon" "remotenotifier" "appmenu" "bluedevil" "oom_notifier" "desktopnotifier" "lookandfeelautoswitcher" "browserintegrationreminder" "donationmessage" "mprisservice" "screenreader" "audioshortcutsservice" "browserintegrationflatpakintegrator"
+--- kded modules list
+--- plasmashell dump
+s "panel bottom screen=0 widgets=org.kde.plasma.kickoff,org.kde.plasma.taskmanager,org.kde.plasma.systemtray,org.kde.plasma.digitalclock\ndesktop screen=0 widgets="
+--- wayland-info (nested, public connection) key globals
+interface: 'wl_shm' interface: 'wl_seat' interface: 'ext_idle_notifier_v1' interface: 'zwp_idle_inhibit_manager_v1' interface: 'zwp_relative_pointer_manager_v1' interface: 'xdg_wm_base' interface: 'xdg_activation_v1' interface: 'wp_cursor_shape_manager_v1' interface: 'zxdg_decoration_manager_v1' interface: 'zwlr_layer_shell_v1' interface: 'zxdg_exporter_v2' interface: 'zxdg_importer_v2' interface: 'wl_compositor' interface: 'wl_subcompositor' interface: 'wp_viewporter' interface: 'wp_fractional_scale_manager_v1' interface: 'wl_data_device_manager' interface: 'zwp_primary_selection_device_manager_v1' interface: 'zxdg_output_manager_v1' interface: 'kde_output_order_v1' interface: 'zwp_pointer_constraints_v1' interface: 'wl_output' 
+--- processes in session
+   2503       1  1-01:16:46 Ssl  /usr/lib/polkit-1/polkitd --no-debug --log-level=notice
+   4029       1  1-01:16:32 SLl  /usr/bin/ksecretd --pam-login 9 10
+   4255    4003  1-01:16:32 Ssl  /usr/bin/kwin_wayland_wrapper --xwayland
+   4295    4003  1-01:16:32 S<Lsl /usr/bin/pipewire
+   4297    4003  1-01:16:32 S<sl /usr/bin/wireplumber
+   4300    4255  1-01:16:32 Sl   /usr/bin/kwin_wayland --wayland-fd 7 --socket wayland-1 --xwayland-fd 8 --xwayland-fd 9 --xwayland-display :0 --xwayl
+   4305    4003  1-01:16:32 Ssl  /usr/bin/kded6
+   4474    4003  1-01:16:30 Ssl  /usr/libexec/kactivitymanagerd
+   4494    4003  1-01:16:30 Ssl  /usr/libexec/kf6/polkit-kde-authentication-agent-1
+   4495    4003  1-01:16:30 Ssl  /usr/libexec/org_kde_powerdevil
+   4564    4003  1-01:16:30 S<Lsl /usr/bin/pipewire-pulse
+   4741    4003  1-01:16:29 Ssl  /usr/bin/kdeconnectd
+   4779    4003  1-01:16:29 Ssl  /usr/libexec/xdg-desktop-portal
+   4828    4003  1-01:16:29 SNsl /usr/libexec/kf6/baloo_file
+   4932    4003  1-01:16:29 Ssl  /usr/libexec/kf6/baloo_idle_monitor
+   4935    4003  1-01:16:29 Ssl  /usr/libexec/xdg-desktop-portal-kde
+   5007    4003  1-01:16:29 Ssl  /usr/libexec/xdg-desktop-portal-gtk
+   5901    4003  1-01:15:52 Ssl  /usr/libexec/baloorunner
+   6467    4003  1-01:15:49 SLsl /usr/bin/kwalletd6
+   8263    4003  1-01:15:33 Ssl  /usr/bin/systemsettings kcm_powerdevilprofilesconfig
+ 709806    4003    16:53:45 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 89e4e2eaf56976
+ 816920    4003    16:06:13 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 43c5765ff75ed5
+1919309 1818019       06:15 Ss   bash -c source /var/home/rootless/.distrobox-homes/ai-host/.claude/shell-snapshots/snapshot-bash-1796314547383-l6ai0q
+1927615    4003       02:05 Sl   /usr/lib/polkit-1/polkitd --no-debug
+1930294 1930285       00:31 S    timeout 120 distrobox-host-exec distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspac
+1930296 1930294       00:31 S    /bin/sh /usr/bin/distrobox-host-exec distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-wor
+1930317 1930296       00:31 Sl   host-spawn --no-pty distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspace-mytop/1b8e
+1930322    4870       00:31 Ss   /usr/bin/sh /usr/bin/distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspace-mytop/1b8
+1930327 1930322       00:31 Sl   podman exec --interactive --detach-keys= --user=rootless --workdir=/run/host/tmp/claude-1000/-home-rootless-dev-works
+1930425    4003       00:31 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 94ec8173968439
+1930434 1930428       00:31 S    timeout 60 mytop-session --native-lavender
+1930436 1930434       00:31 S    /usr/bin/dbus-run-session -- sh -c printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/lavrun/2/bus; exec "$@" sh mytop-comp
+1930470 1930436       00:31 S    mytop-compositor --locker /usr/share/mytop-session/mytop-lavender-lock --terminal /usr/bin/konsole --lavender-lock-sh
+1930472 1930470       00:31 Sl   /usr/lib/lavender/bin/plasmashell -platform wayland --no-respawn --shell-plugin org.kde.plasma.desktop
+1930480 1930425       00:31 Sl   /usr/libexec/xdg-desktop-portal
+1930502 1930425       00:31 Sl   /usr/libexec/xdg-desktop-portal-gtk
+1930522 1930425       00:30 Sl   /usr/libexec/kactivitymanagerd
+1930541 1930425       00:30 Sl   /usr/libexec/xdg-desktop-portal-kde
+1930563 1930425       00:30 Sl   /usr/bin/ksecretd
+1930638 1930425       00:30 Sl   /usr/bin/kdeconnectd
+1930643 1930425       00:30 Sl   /usr/bin/kded6

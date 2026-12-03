@@ -1,0 +1,26 @@
+--- XDG_DATA_DIRS in this env: /usr/lib/lavender/share:/tmp/lavproto/share:/usr/local/share:/usr/share
+--- KSplash waitforname (this run only)
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+--- run autostart prototype
+autostart: gmenudbusmenuproxy.desktop -> gmenudbusmenuproxy
+autostart: kaccess.desktop -> kaccess
+autostart: org.kde.kdeconnect.daemon.desktop -> /usr/bin/kdeconnectd
+autostart: powerdevil.desktop -> /usr/libexec/org_kde_powerdevil
+autostart: xembedsniproxy.desktop -> xembedsniproxy
+--- names
+org.freedesktop.PowerManagement org.freedesktop.PowerManagement.Inhibit org.kde.ScreenBrightness org.kde.Solid.PowerManagement org.kde.Solid.PowerManagement.PolicyAgent org.kde.StatusNotifierHost-1959038 org.kde.kaccess org.kde.kappmenu 
+--- this run's helpers
+<harness>/probe6.sh: line 2: /proc/4495/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+1960144 /usr/libexec/org_kde_powerdevil
+<harness>/probe6.sh: line 2: /proc/4489/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+1960102 kaccess
+<harness>/probe6.sh: line 2: /proc/4488/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+1960085 gmenudbusmenuproxy
+<harness>/probe6.sh: line 2: /proc/4496/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/4741/environ: Permission denied
+<harness>/probe6.sh: line 2: /proc/1958848/environ: Permission denied
+1959167 /usr/bin/kdeconnectd

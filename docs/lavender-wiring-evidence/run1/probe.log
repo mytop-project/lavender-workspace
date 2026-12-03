@@ -1,0 +1,116 @@
+--- ps (session tree)
+1927395 1927389       00:26  |   |   |   \_ timeout 60 mytop-session --native-lavender
+1927397 1927395       00:26  |   |   |   |   \_ /usr/bin/dbus-run-session -- sh -c printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/lavrun/1/bus; exec "$@" sh mytop-compositor --locker /usr/share/mytop-se
+1927430 1927397       00:26  |   |   |   |       \_ dbus-daemon --nofork --print-address 4 --session
+1927877 1927430       00:23  |   |   |   |       |   \_ dbus-daemon --nofork --print-address 4 --session
+1927878 1927877       00:23  |   |   |   |       |       \_ /usr/bin/plasma_waitforname org.kde.KSplash
+1927431 1927397       00:26  |   |   |   |       \_ mytop-compositor --locker /usr/share/mytop-session/mytop-lavender-lock --terminal /usr/bin/konsole --lavender-lock-shortcut on --runner /usr/bin/kru
+1927433 1927431       00:25  |   |   |   |           \_ /usr/lib/lavender/bin/plasmashell -platform wayland --no-respawn --shell-plugin org.kde.plasma.desktop
+1928395 1928394       00:00  |   |   |               \_ ps -eo pid,ppid,etime,args --forest
+1928398 1928394       00:00  |   |   |               \_ cut -c1-200
+1928399 1928394       00:00  |   |   |               \_ head -60
+1927441 1927386       00:25  |   |   \_ /usr/libexec/xdg-desktop-portal
+1927447 1927386       00:25  |   |   \_ /usr/libexec/xdg-permission-store
+1927453 1927386       00:25  |   |   \_ /usr/libexec/xdg-document-portal
+1927459 1927453       00:25  |   |   |   \_ fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /tmp/lavrun/1/run/doc
+1927463 1927386       00:25  |   |   \_ /usr/libexec/xdg-desktop-portal-gtk
+1927475 1927386       00:25  |   |   \_ /usr/libexec/at-spi-bus-launcher
+1927482 1927475       00:25  |   |   |   \_ /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 12 --address=unix:path=/tmp/lavrun/1/run/at-spi/b
+1927483 1927386       00:25  |   |   \_ /usr/libexec/kactivitymanagerd
+1927494 1927386       00:25  |   |   \_ /usr/libexec/at-spi2-registryd --use-gnome-session
+1927502 1927386       00:25  |   |   \_ /usr/libexec/xdg-desktop-portal-kde
+1927508 1927386       00:25  |   |   \_ /usr/bin/ksecretd
+1927563 1927386       00:24  |   |   \_ /usr/bin/kdeconnectd
+1927568 1927386       00:24  |   |   \_ /usr/bin/kded6
+1927644 1927568       00:24  |   |   |   \_ /usr/bin/plasma-welcome
+1927638 1927386       00:24  |   |   \_ /usr/libexec/dconf-service
+1927837 1927386       00:23  |   |   \_ /usr/libexec/bluetooth/obexd
+1927882 1927386       00:23  |   |   \_ /usr/libexec/kf6/kioworker /usr/lib64/qt6/plugins/kf6/kio/tags.so tags  local:/tmp/lavrun/1/run/plasmashelloFVchD.1.kioworker.socket
+1927889 1927386       00:22  |   |   \_ /usr/libexec/kf6/kioworker /usr/lib64/qt6/plugins/kf6/kio/desktop.so desktop  local:/tmp/lavrun/1/run/plasmashelllqfmrg.2.kioworker.socket
+1927593    4003       00:24  |   \_ /usr/libexec/kf6/kameleon-qmk-helper
+1927615    4003       00:24  |   \_ /usr/lib/polkit-1/polkitd --no-debug
+   4029       1  1-01:14:51  \_ /usr/bin/ksecretd --pam-login 9 10
+--- bus names
+NAME                                             PID PROCESS USER CONNECTION    UNIT SESSION DESCRIPTION
+:1.1                                               - -       -    -             -    -       -
+:1.10                                              - -       -    -             -    -       -
+:1.11                                              - -       -    -             -    -       -
+:1.12                                              - -       -    -             -    -       -
+:1.13                                              - -       -    -             -    -       -
+:1.14                                              - -       -    -             -    -       -
+:1.15                                              - -       -    -             -    -       -
+:1.16                                              - -       -    -             -    -       -
+:1.18                                              - -       -    -             -    -       -
+:1.19                                              - -       -    -             -    -       -
+:1.2                                               - -       -    -             -    -       -
+:1.20                                              - -       -    -             -    -       -
+:1.21                                              - -       -    -             -    -       -
+:1.22                                              - -       -    -             -    -       -
+:1.3                                               - -       -    -             -    -       -
+:1.33                                              - -       -    -             -    -       -
+:1.35                                              - -       -    -             -    -       -
+:1.36                                              - -       -    -             -    -       -
+:1.4                                               - -       -    -             -    -       -
+:1.41                                              - -       -    -             -    -       -
+:1.5                                               - -       -    -             -    -       -
+:1.6                                               - -       -    -             -    -       -
+:1.7                                               - -       -    -             -    -       -
+:1.8                                               - -       -    -             -    -       -
+:1.9                                               - -       -    -             -    -       -
+ca.desrt.dconf                                     - -       -    -             -    -       -
+com.canonical.Unity                                - -       -    -             -    -       -
+com.google.code.AccountsSSO.SingleSignOn           - -       -    (activatable) -    -       -
+com.nokia.SingleSignOn.Backup                      - -       -    (activatable) -    -       -
+org.a11y.Bus                                       - -       -    -             -    -       -
+org.bluez.obex                                     - -       -    -             -    -       -
+org.fedoraproject.Config.Printing                  - -       -    (activatable) -    -       -
+org.flatpak.Authenticator.Oci                      - -       -    (activatable) -    -       -
+org.freedesktop.ColorHelper                        - -       -    (activatable) -    -       -
+org.freedesktop.DBus                               - -       -    -             -    -       -
+org.freedesktop.FileManager1                       - -       -    (activatable) -    -       -
+org.freedesktop.Flatpak                            - -       -    (activatable) -    -       -
+org.freedesktop.Notifications                      - -       -    -             -    -       -
+org.freedesktop.background.Monitor                 - -       -    -             -    -       -
+org.freedesktop.impl.portal.PermissionStore        - -       -    -             -    -       -
+org.freedesktop.impl.portal.desktop.gtk            - -       -    -             -    -       -
+org.freedesktop.impl.portal.desktop.kde            - -       -    -             -    -       -
+org.freedesktop.impl.portal.desktop.kwallet        - -       -    -             -    -       -
+org.freedesktop.impl.portal.desktop.plasmanotify   - -       -    -             -    -       -
+org.freedesktop.portal.Desktop                     - -       -    -             -    -       -
+org.freedesktop.portal.Documents                   - -       -    -             -    -       -
+org.freedesktop.portal.Flatpak                     - -       -    (activatable) -    -       -
+org.freedesktop.secrets                            - -       -    -             -    -       -
+org.freedesktop.systemd1                           - -       -    (activatable) -    -       -
+org.gtk.GLib.PACRunner                             - -       -    (activatable) -    -       -
+org.gtk.Settings                                   - -       -    -             -    -       -
+org.kde.ActivityManager                            - -       -    -             -    -       -
+org.kde.GtkConfig                                  - -       -    -             -    -       -
+org.kde.JobViewServer                              - -       -    -             -    -       -
+org.kde.KIOFuse                                    - -       -    (activatable) -    -       -
+org.kde.KSplash                                    - -       -    (activatable) -    -       -
+org.kde.LogoutPrompt                               - -       -    (activatable) -    -       -
+org.kde.NightTime                                  - -       -    (activatable) -    -       -
+org.kde.Shutdown                                   - -       -    (activatable) -    -       -
+--- wayland globals
+interface: 'ext_idle_notifier_v1'
+interface: 'kde_output_order_v1'
+interface: 'wl_compositor'
+interface: 'wl_data_device_manager'
+interface: 'wl_output'
+interface: 'wl_seat'
+interface: 'wl_shm'
+interface: 'wl_subcompositor'
+interface: 'wp_cursor_shape_manager_v1'
+interface: 'wp_fractional_scale_manager_v1'
+interface: 'wp_viewporter'
+interface: 'xdg_activation_v1'
+interface: 'xdg_wm_base'
+interface: 'zwlr_layer_shell_v1'
+interface: 'zwp_idle_inhibit_manager_v1'
+interface: 'zwp_pointer_constraints_v1'
+interface: 'zwp_primary_selection_device_manager_v1'
+interface: 'zwp_relative_pointer_manager_v1'
+interface: 'zxdg_decoration_manager_v1'
+interface: 'zxdg_exporter_v2'
+interface: 'zxdg_importer_v2'
+interface: 'zxdg_output_manager_v1'

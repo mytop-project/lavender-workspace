@@ -1,0 +1,8 @@
+virtual QStringList Solid::Backends::UPower::UPowerManager::allDevices()  error:  QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.UPower was not provided by any .service files")
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+Failed to query platform profile choices "The name org.kde.Solid.PowerManagement was not provided by any .service files"
+org.kde.powerdevil: KAuth action "org.kde.powerdevil.chargethresholdhelper.getthreshold" failed: ""
+org.kde.powerdevil: KAuth action "org.kde.powerdevil.chargethresholdhelper.getconservationmode" failed: ""
+exit=124

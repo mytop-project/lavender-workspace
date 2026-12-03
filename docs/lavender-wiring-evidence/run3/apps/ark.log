@@ -1,0 +1,2 @@
+QObject::disconnect: wildcard call disconnects from destroyed signal of KToggleAction::show-infopanel
+exit=124
