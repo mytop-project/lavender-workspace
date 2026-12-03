@@ -70,7 +70,7 @@ Note that `compartment_view_global()` (`main.c:5083`) allows only the basic
 globals for compartment clients, so none of the above would be exposed to those
 clients either way.
 
-## First-milestone view
+## First-milestone view (summary)
 
 The first milestone is a Bazzite login that shows the shell, switches
 touch/docked layouts, lists and activates host windows, and offers KScreen-style
@@ -229,6 +229,25 @@ their `.desktop` files (see the warning in `spectacle/src/Platforms/screencastin
 That allow-list is enforced by KWin. Carabiner has its own private-connection
 model, so the field is advisory in Lavender.
 
+### Remaining components (third pass)
+
+No KWin dependency found in: `plasma-nm`, `plasma-pa`, `bluedevil`, `discover`,
+`plasma-keyboard`, `kmenuedit`, `kactivitymanagerd`, `plasma-activities`,
+`plasma-vault`, `plasma-thunderbolt`, `plasma-firewall`, `plasma-disks`,
+`kwrited`, `polkit-kde-agent-1`, `ksystemstats`, `milou`. Evidence: R (same grep
+as above; Qt/KF-level window handling not read).
+
+| Component | File:line | Needs from KWin | Replacement | Missing in Carabiner | Sev |
+| --- | --- | --- | --- | --- | --- |
+| kinfocenter | `kcms/kwinsupportinfo/main.cpp:22` | `/KWin supportInformation` | Drop the module | none | L |
+| plasma-systemmonitor | `src/ToolsModel.cpp:33-38,101-103` | Shows a "kill window" tool only if `org.kde.KWin` is registered; reads the `kwin` shortcut; calls `/KWin` | Tool is hidden when KWin is absent | none | L |
+| plasma-welcome | `src/qml/pages/powerfulwhenneeded/Overview.qml:45-46` | Looks up `kwin` Overview and Grid View shortcuts | Drop or reword the page | none | L |
+| plasma-browser-integration | `host/org.kde.plasma.browser_integration.host.desktop.in:59` | `X-KDE-Wayland-Interfaces=org_kde_plasma_window_management` | none | Host asks for window management; foreign-toplevel port needed for window-aware features | L |
+| kde-gtk-config | `kded/gtkconfig.cpp:39`, `kded/configvalueprovider.cpp:38`, `kded/kwin_bridge/decorationpainter.cpp:22` | Reads `kwinrc` for decoration buttons and paints KWin decorations for GTK | Config file keeps working; decoration bridge needs `kdecoration` | none | L |
+| plasma-setup | `src/auth/authhelper.cpp:495` | Writes `kwinrc` during initial setup | none | none | L |
+| plasma-login-manager | `src/frontend/startkde/plasma-login-kwin_wayland.service.in:7-9`; `greeter/plasma-login.service.in:4`; `wallpaper/plasma-wallpaper.service.in:4`; `startkde/startplasma.cpp:523` | The login greeter session starts `kwin_wayland --no-lockscreen --no-global-shortcuts` under `BusName=org.kde.KWin` | none | **Do not use plasma-login-manager for Mytop.** Bazzite login (SDDM) selects the Mytop session entry; a Carabiner-hosted greeter is a separate decision | L (design rule) |
+| kwayland-integration | `src/windowsystem/windoweffects.cpp:43-79`, `plugin.h:14` | KWindowSystem Wayland plugin: `org_kde_kwin_blur`, `contrast`, `slide`, `shadow`, `org_kde_plasma_window_management` | none | This is the hidden consumer behind every `KWindowSystem::*` call; all are no-ops without the globals. Retained as reference; the Frameworks owner decides | M |
+
 ## 6.8.3 versus 6.8.4
 
 Method: for each component, the 6.8.3 version-bump commit and the 6.8.4 import
@@ -275,6 +294,32 @@ The tip used for 6.8.4 is the import parent, not verified to be the tag itself.
 | G9 | Touch edge-gesture feed for the Lilac task switcher (the switcher UI itself is in the Mobile overlay) | Lilac gestures | §9 |
 | G10 | Night light, DPMS, blur, shadows | Comfort items | §10 |
 | G11 | Input-device configuration (libinput) interface | Mouse, Touchpad, Tablet KCMs | §11 |
+
+## Ranking by the first milestone
+
+Milestone: a Bazzite login that shows the shell, switches touch/docked layouts,
+lists and activates host windows, and offers KScreen arrangement for a
+four-monitor workstation. "Bazzite login" means an SDDM session entry that starts
+Carabiner and `plasmashell` (not `plasma-login-manager`).
+
+| Rank | Gap | Milestone item | Why it blocks | Smallest unblocking step |
+| --- | --- | --- | --- | --- |
+| 1 | G1 output control | Four-monitor KScreen | Stock KScreen shows no outputs and cannot apply | Option A in `carabiner-protocol-notes.md` §1 (works with the unmodified Fedora libkscreen and kscreen packages) |
+| 2 | G3 form factor / profile | Touch/docked layout switch | `TabletModeManager` absent, so tablet mode never engages. envmanager's effect and script calls are dropped | `mytop_form_factor_v1` (§3) plus consumers: libkscreen and portal settings patch, envmanager call replaced by one `set_profile` |
+| 3 | G8 on-screen keyboard | Touch layout usable | `virtualkeyboard.cpp:13` has no host; text entry on a touch-only device fails | Pick `plasma-keyboard` and `text-input-v3` / `input-method-v2` in Carabiner |
+| 4 | G2 global-shortcut host | Shell feels complete | No `org.kde.kglobalaccel`; app shortcut registration and KRunner key fail | Helper plus `mytop_global_shortcuts_v1` (§2). Carabiner's built-in keys cover the milestone meanwhile |
+| 5 | G4 window metadata and show-desktop | Host windows list and activate | List and activate already work via the overlay; show-desktop, pager geometry and mobile `WindowListener` do not | Port `showdesktop` and mobile listeners to the overlay task model; extend foreign-toplevel (§4) later |
+| 6 | G9 edge gesture | Lilac only | Switcher UI exists; swipe trigger missing | `mytop_edge_gesture_v1` (§9) |
+| 7 | G5 ScreenSaver, idle lock | Not a blocker | Lock itself works; idle auto-lock and media inhibits are missing | Helper owning `org.freedesktop.ScreenSaver` (§5) |
+| 8 | G6 popup roles | Not a blocker | Popups still show; placement and OSD roles degrade | Protocol or layer-shell mapping (§6) |
+| 9 | G11, G7, G10 | Not a blocker | Input KCMs, screenshots, DPMS and night light | After the milestone |
+
+Items that need no Carabiner or shell work: do not start `startplasma-*`,
+`plasma-login-manager` or KWin units; hide the `kwin` KCMs; cut `Requires: kwin`
+from the Lavender subpackages. Also decide the fate of the `kded_kscreen` module:
+it restores saved layouts on start and would fight Carabiner's `output-layout`.
+Either disable it in the Mytop session, or make Carabiner's persistence the single
+writer (§1).
 
 ## Patch proposals (shell side)
 

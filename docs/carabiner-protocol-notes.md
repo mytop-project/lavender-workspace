@@ -14,26 +14,99 @@ follow the existing pattern: bound only on the private shell connection
 owns keyboard focus, never exposed to compartment views
 (`compartment_view_global`, `main.c:5083`).
 
-## 1. Output management (G1) — first
+## 1. Output management (G1): proposal for the owner's decision
 
-Consumer: `libkscreen` (`kde_output_device_v2`, `kde_output_management_v2`).
-Two options:
+Consumer: `libkscreen`, and through it the KScreen KCM, `kscreen-doctor`,
+`kscreenctl`, `kded_kscreen` and the OSD.
 
-* **A. Implement the KDE protocols** in Carabiner. Pro: KScreen, `kscreen-doctor`,
-  `kscreenctl` and the OSD work with no shell patch. Con: large surface (v2 device
-  carries HDR, VRR, ICC, overscan, brightness) and it is KDE-private.
-* **B. Add a small `mytop_output_control_v1` and a libkscreen backend** (patch 0010).
-  Minimal event set: output name, make/model/serial or EDID hash, modes with
-  refresh in mHz, current mode, position, scale, transform, enabled, priority;
-  one `apply(config_serial)` request with a `succeeded`/`failed` result, and a
-  `test` request. Reuse the persistence path that already exists
-  (`output_config.c` and the `output-layout` and `primary-output` files) so a
-  KScreen change survives a restart and the offline converter keeps working.
+### What the consumer needs (read from source)
 
-Recommend **B first** for the four-monitor milestone, keeping `kde_output_order_v1`
-as is. Primary/priority writes go through the same file as
-`lavender-display-layout`, so there is one source of truth. Mirroring is
-rejected by the converter today; keep rejecting it in `apply`.
+In 6.8.4 `libkscreen` has exactly one real backend, `WaylandBackend`, selected
+in `src/backendmanager.cpp:57-62` (only `KSCREEN_BACKEND=Fake` changes it); there
+is no plugin mechanism. It binds `kde_output_device_v2` (interface version 11) and
+`kde_output_management_v2` (version 12) and gates every newer feature on the
+version the compositor advertises (`waylandoutputdevice.cpp:367-490`). So a
+compositor may advertise **low versions** and the stock backend still works.
+
+Protocol XML to vendor (the repo already vendors `kde-output-order-v1.xml` under
+`protocols/`; use the same pattern): `kde-output-device-v2.xml`,
+`kde-output-management-v2.xml` from plasma-wayland-protocols, pinned to the same
+revision as the Plasma 6.8.4 build. A copy exists at
+`plasma-wayland-protocols 0.3.12` in the local cargo registry; the owner should
+pin to the exact tag.
+
+### Options
+
+| | A. KDE protocols, low versions | B. wlr-output-management | C. New `mytop_output_control_v1` |
+| --- | --- | --- | --- |
+| Carabiner work | Write two globals by hand with `wl_resource`; wlroots has no helper for them. About 700 to 900 lines of C | `wlr_output_manager_v1` helper in wlroots, about 200 lines; not verified against the installed wlroots 0.19 headers here (header not found on this machine) | Small, but all new |
+| Shell work | **None.** Stock `libkscreen`, `kscreen`, KCM work unchanged | New libkscreen backend (about 800 lines) and a patch to `backendmanager.cpp`; `libkscreen` is a separate Fedora package that the Workspace overlay does not rebuild, so a new overlay package is needed | New libkscreen backend, same cost as B |
+| Feature gap | None for the milestone: priority is `set_priority` since version 3 | No priority, no EDID, no uuid; KScreen ordering needs a side channel | Whatever is designed |
+| Tooling reuse | KScreen only | `wlr-randr`, `kanshi` too | none |
+| Risk | KDE-private protocol could change in a later Plasma. Pinned to 6.8.4 it is stable | Mapping layer can drift from libkscreen | Same |
+
+### Recommendation: A, phased, with the smallest viable subset
+
+Reasons: it works on Bazzite with the unmodified distro KScreen packages, so the
+owner can test arrangement on the four monitors before any shell RPM exists; it
+adds no shell patch; and the protocol surface we must implement is small.
+
+**Phase 1 (milestone).** Advertise `kde_output_device_v2` at version 3 and
+`kde_output_management_v2` at version 3, to the **private shell connection only**
+(the same gate as `ext_workspace` and foreign-toplevel; never to compartment views,
+never while locked or while a layer owns keyboard focus).
+
+Device events to send per output (baseline plus `name` and priority): `geometry`
+(x, y, physical size, make, model, transform), `mode` and `current_mode` (with
+`size`, `refresh` in mHz, `preferred` on the mode objects), `scale`, `enabled`,
+`name`, `uuid`, `serial_number`, `eisa_id`, `edid` (may be empty), `capabilities`
+(0), `overscan` (0), `vrr_policy` (0 or "never"), `rgb_range` (automatic), `done`.
+`uuid`: a stable hash of make, model, serial and connector so a monitor keeps its
+saved settings if it moves ports.
+
+Management: `create_configuration`; configuration requests `enable`, `mode`,
+`transform`, `position`, `scale`, `set_priority`, `apply`, `destroy`; events
+`applied`, `failed`. Requests for features not advertised are ignored; refuse
+mirroring (`set_replication_source`, not advertised) and custom modes.
+`set_primary_output` is superseded by `set_priority` in the same interface;
+accept version 3 only.
+
+Semantics:
+1. Validate the whole configuration first. Test each output with
+   `wlr_output_test_state` before committing any; on any failure send `failed`
+   and leave the live state alone. Same scale range as the file (1 to 4) and the
+   same mode matching (exact, else nearest within 100 mHz).
+2. Commit through the existing `commit_output_configuration` path
+   (`main.c:894`) so lock, sleep veil, touch-output binding and indicator rules
+   stay in one place; update `output_layout` positions and `output_order`.
+3. Persist: write the applied result back to
+   `${XDG_CONFIG_HOME:-~/.config}/mytop/output-layout` (and `priority=`), atomically
+   (temp file, `fsync`, `rename`). Today `output_config.c` only parses the file;
+   `save_settings` (line 171) updates memory. A writer is new code. Keep
+   unknown lines and comments or move KScreen output to its own file read after
+   `output-layout`, so a hand-edited file is never silently rewritten. The
+   second choice is safer; it also needs one precedence rule: the last valid
+   entry wins today (README), so the KScreen file simply loads last.
+4. Publish new order through `kde_output_order_v1` as now. That protocol stays
+   event-only; priority arrives through management.
+5. Reject the whole config when the session is locked or sleeping (`failed`).
+
+**Phase 2.** Raise versions for VRR, HDR, brightness and ICC once the DRM backend
+supports them. Not needed for four monitors.
+
+**`kded_kscreen`.** The daemon restores saved profiles at login and on hotplug.
+For the first milestone, disable it in the Mytop session so there is one writer
+(Carabiner), and revisit once Phase 1 is verified at runtime.
+
+**What is not verified.** Whether the unmodified `kscreen` KCM behaves correctly
+against a compositor that advertises version 3 was not tested (read from source
+only). Whether `wlroots 0.19` on the build image exposes a usable helper for
+option B was not checked on this machine.
+
+**Open questions for the owner.**
+1. Accept option A for the milestone, with B or C only if Phase 1 proves unsuitable?
+2. Separate KScreen file loaded after `output-layout`, or rewrite `output-layout`?
+3. Disable `kded_kscreen` in the Mytop session for now?
 
 ## 2. Global shortcuts (G2)
 
