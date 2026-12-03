@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build the parallel Lavender Plasma Workspace RPMs on GitHub Actions only,
+# Build the parallel Lavender workspace RPMs on GitHub Actions only,
 # then prove they overlap nothing in the stock Plasma packages.
 set -euo pipefail
 
 if [[ ${GITHUB_ACTIONS:-} != true ]] ||
     [[ ${GITHUB_REF:-} != refs/heads/unstable && ${GITHUB_REF:-} != refs/heads/review/* ]] ||
     [[ $(rpm -E '%fedora') != 45 || $(uname -m) != x86_64 ]]; then
-    printf '%s\n' 'Lavender Plasma builds run only on Unstable or a review branch in the Fedora 45 x86_64 workflow.' >&2
+    printf '%s\n' 'Lavender workspace builds run only on Unstable or a review branch in the Fedora 45 x86_64 workflow.' >&2
     exit 1
 fi
 
-version=${PLASMA_VERSION:?PLASMA_VERSION required}
+version=${UPSTREAM_VERSION:?UPSTREAM_VERSION required}
 # Source RPM release and SHA-256 for each supported Fedora 45 Plasma release.
 case $version in
     6.8.3) release=1.fc45; sha256=6955448abcf4bc28e818bacdf1339e9ecc427920fe1bf55e148d55c8c77eb1e1 ;;
@@ -22,6 +22,7 @@ checkout=${1:?Packaging checkout required}
 repository=${2:?Repository output directory required}
 test "$(git -C "$checkout" rev-parse HEAD)" = "${PACKAGING_REV:?}"
 packaging=$checkout/packaging/fedora45
+. "$packaging/lavender-repo.conf"
 
 work=$(mktemp -d "${RUNNER_TEMP:?}/lavender-rpm.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -33,21 +34,21 @@ curl --fail --silent --show-error --location --retry 3 \
 printf '%s  %s\n' "$sha256" "$work/stock.src.rpm" | sha256sum --check
 (cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames)
 cp "$work/srpm/plasma-workspace-$version.tar.xz" "$top/SOURCES/"
-cp "$packaging/plasma-workspace-6.8.1-mytop.patch" "$top/SOURCES/"
+cp "$packaging/lavender-workspace-mytop.patch" "$top/SOURCES/"
 # The Fedora spec is the single source of the build dependencies.
 grep -E '^BuildRequires:' "$work/srpm/plasma-workspace.spec" > "$top/SOURCES/fedora-buildrequires.inc"
 # Inline the dependency list so `dnf builddep --spec` needs no rpmbuild directories.
 sed -e "s/^Version:        .*/Version:        $version/" \
     -e "/^%include .*fedora-buildrequires.inc/{r $top/SOURCES/fedora-buildrequires.inc" -e d -e '}' \
-    "$packaging/lavender-plasma-workspace.spec" > "$top/SPECS/lavender-plasma-workspace.spec"
-grep -c '^BuildRequires:' "$top/SPECS/lavender-plasma-workspace.spec"
-if grep -q '^%include' "$top/SPECS/lavender-plasma-workspace.spec"; then echo 'unresolved %include' >&2; exit 1; fi
+    "$packaging/lavender-workspace.spec" > "$top/SPECS/lavender-workspace.spec"
+grep -c '^BuildRequires:' "$top/SPECS/lavender-workspace.spec"
+if grep -q '^%include' "$top/SPECS/lavender-workspace.spec"; then echo 'unresolved %include' >&2; exit 1; fi
 
 dnf5 -y install kf6-rpm-macros systemd-rpm-macros cmake gcc-c++ ninja-build
-dnf5 -y builddep --spec "$top/SPECS/lavender-plasma-workspace.spec"
-rpmbuild -bb --define "_topdir $top" --define "lavender_build ${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}" \
-    "$top/SPECS/lavender-plasma-workspace.spec"
-cp "$top"/RPMS/*/lavender-plasma-workspace-*.rpm "$repository/"
+dnf5 -y builddep --spec "$top/SPECS/lavender-workspace.spec"
+rpmbuild -bb --define "_topdir $top" --define "lavender_workspace_url https://github.com/$LAVENDER_WORKSPACE_REPO" --define "lavender_build ${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}" \
+    "$top/SPECS/lavender-workspace.spec"
+cp "$top"/RPMS/*/lavender-*.rpm "$repository/"
 createrepo_c "$repository"
 ls -l "$repository"
 
@@ -81,7 +82,7 @@ for r in "$repository"/*.rpm; do
     done
 done
 # Every file sits under the private prefix (plus package-named license files).
-if rpm -qpl "$repository"/*.rpm | grep -v '^/usr/lib/lavender' | grep -v '^/usr/share/licenses/lavender-plasma-workspace' | grep .; then
+if rpm -qpl "$repository"/*.rpm | grep -v '^/usr/lib/lavender' | grep -v '^/usr/share/licenses/lavender-' | grep .; then
     echo 'FAIL: files outside /usr/lib/lavender.' >&2; fail=1
 fi
 test $fail = 0
@@ -92,11 +93,11 @@ if dnf5 -y install "plasma-workspace-$version" "plasma-desktop-$version" "libpla
     rpm -qa --qf '%{NAME}\n' | grep -E '^(plasma-workspace|plasma-workspace-common|plasma-workspace-libs|libkworkspace6|plasma-desktop|libplasma)$' | sort > "$work/stock-names"
     rpm -Va $(cat "$work/stock-names") > "$work/verify-before" || :
     dnf5 -y --repofrompath="lavender-local,file://$repository" --setopt=lavender-local.gpgcheck=0 \
-        install lavender-plasma-workspace lavender-plasma-workspace-libs
+        install lavender-workspace
     rpm -Va $(cat "$work/stock-names") > "$work/verify-after" || :
     diff "$work/verify-before" "$work/verify-after"
     rpm -qf /usr/bin/plasmashell | grep -q '^plasma-workspace-'
-    rpm -qf /usr/lib/lavender/bin/plasmashell | grep -q '^lavender-plasma-workspace-'
+    rpm -qf /usr/lib/lavender/bin/plasmashell | grep -q '^lavender-shell-'
     echo "stock plasmashell resolves to: $(rpm -qf /usr/bin/plasmashell)"
     echo "without the session environment, Lavender's plasmashell links:"
     ldd /usr/lib/lavender/bin/plasmashell | grep -E 'kworkspace' || :
@@ -108,4 +109,4 @@ if dnf5 -y install "plasma-workspace-$version" "plasma-desktop-$version" "libpla
 else
     echo "Fedora repositories no longer carry stock Plasma $version; install check skipped (file and provides overlap checked above)."
 fi
-printf 'plasma %s\nplasma-workspace-packaging %s\n' "$version" "$PACKAGING_REV" > "$repository/source-revisions.txt"
+printf 'upstream %s\nlavender-workspace-packaging %s\n' "$version" "$PACKAGING_REV" > "$repository/source-revisions.txt"

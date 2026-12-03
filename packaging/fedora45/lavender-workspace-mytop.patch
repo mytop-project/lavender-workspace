@@ -65,7 +65,7 @@ index 892f4fa..088552a 100644
 +
 +bool isMytopNativeSession()
 +{
-+    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-plasma");
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-lavender");
 +}
 +
 +class MytopShellLock : public QWaylandClientExtensionTemplate<MytopShellLock>, public QtWayland::mytop_shell_lock_v1
@@ -932,7 +932,7 @@ index adc5dc3..ace6640 100644
      if (!d) {
 -        d = new VirtualDesktopInfo::WaylandPrivate;
 +#if defined(MYTOP_EXT_WORKSPACE)
-+        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_PLASMA_EXT_WORKSPACE") == 1) {
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_LAVENDER_EXT_WORKSPACE") == 1) {
 +            d = new VirtualDesktopInfo::MytopWaylandPrivate;
 +        } else
 +#endif
@@ -975,7 +975,7 @@ index 4fcdd37..5faed31 100644
      if (!sourceTasksModel) {
 -        sourceTasksModel = new WaylandTasksModel();
 +#if defined(MYTOP_WLR_TASKS)
-+        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_PLASMA_WLR_TASKS") == 1) {
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_LAVENDER_WLR_TASKS") == 1) {
 +            sourceTasksModel = createMytopWindowTasksModel();
 +        } else
 +#endif
@@ -994,8 +994,8 @@ index 05393e8..d02163c 100644
  
  install(TARGETS plasmashell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 +if(MYTOP_EXT_WORKSPACE AND MYTOP_WLR_PROTOCOLS_DIR)
-+    set(mytop_adapters_marker "${CMAKE_CURRENT_BINARY_DIR}/plasmashell.mytop-adapters-v1")
-+    file(GENERATE OUTPUT "${mytop_adapters_marker}" CONTENT "mytop-plasma-adapters-v1\n")
++    set(mytop_adapters_marker "${CMAKE_CURRENT_BINARY_DIR}/lavender-adapters-v1")
++    file(GENERATE OUTPUT "${mytop_adapters_marker}" CONTENT "lavender-adapters-v1\n")
 +    install(FILES "${mytop_adapters_marker}" DESTINATION "${KDE_INSTALL_BINDIR}")
 +endif()
  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kde.plasmashell.desktop DESTINATION ${KDE_INSTALL_APPDIR})
@@ -1035,8 +1035,8 @@ index d756dab..bb90f2e 100644
      // The gains are minimal, disable until it's fixed.
      QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
  
-+    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
-+    const bool mytopMobile = mytopSession && qEnvironmentVariable("MYTOP_PLASMA_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
++    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
++    const bool mytopMobile = mytopSession && qEnvironmentVariable("MYTOP_LAVENDER_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
 +    if (mytopSession) {
 +        KConfig::setMainConfigName(mytopMobile ? QStringLiteral("mytop-lilac-plasmashellrc") : QStringLiteral("mytop-env-plasmashellrc"));
 +    }
@@ -1121,7 +1121,7 @@ index 5d60c5f..7d08473 100644
  
 +static bool inMytopSession()
 +{
-+    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma");
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
 +}
 +
  Q_DECLARE_METATYPE(QColor)
@@ -1245,7 +1245,7 @@ index 5d60c5f..7d08473 100644
  
  void ShellCorona::activateLauncherMenu()
  {
-+    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-plasma")) {
++    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender")) {
 +        auto *focusedWindow = qGuiApp->focusWindow();
 +        auto *screen = focusedWindow ? focusedWindow->screen() : m_screenPool->primaryScreen();
 +        activateLauncherMenu(screen ? screen->name() : QString());
