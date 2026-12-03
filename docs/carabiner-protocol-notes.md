@@ -92,10 +92,10 @@ needs no shell patch and works with `popupplasmawindow.cpp` as is.
 * **8 On-screen keyboard**: evaluate `plasma-keyboard` (subtree imported) with
   `zwp_input_method_v2` / `text-input-v3` in Carabiner; replaces
   `org.kde.KWin.VirtualKeyboard` (`virtualkeyboard.cpp:13`).
-* **9 Lilac task switcher**: rebuild as a shell QML overlay over foreign-toplevel
-  (activate, close, minimise); Carabiner sends touch edge-gesture events on the
-  shell connection (`mytop_edge_gesture_v1`: begin, update, end with edge and
-  progress), replacing `EffectTouchBorder`.
+* **9 Lilac edge gesture**: the switcher UI already exists in the Mobile overlay
+  (layer-shell over `TasksModel`); only the trigger is missing. Carabiner sends touch
+  edge-gesture events on the shell connection (`mytop_edge_gesture_v1`: begin,
+  update, end with edge and progress), replacing `EffectTouchBorder`.
 * **10 Night light / DPMS / blur**: `zwlr_output_power_management_v1` is the cheapest
   win (libkscreen DPMS needs `org_kde_kwin_dpms`, so a thin shim or libdpms patch);
   gamma control via `wlr_gamma_control_v1` for night light.

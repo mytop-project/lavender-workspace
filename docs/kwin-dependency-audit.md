@@ -205,12 +205,60 @@ must exclude those KCMs** or the module list shows modules that cannot work.
 
 | File:line | Needs from KWin | Replacement | Missing in Carabiner | Sev |
 | --- | --- | --- | --- | --- |
-| `kwin/mobiletaskswitcher/plugin/mobiletaskswitchereffect.h:8-21`, `*.cpp`, `package/contents/ui/TaskSwitcher.qml:20` | The whole Lilac task switcher is a **KWin effect**: `KWin::QuickSceneEffect`, `TaskModel`, `EffectTouchBorder` edge gestures, `org.kde.kwin.private.effects` | none | Shell-side task switcher (QML over `zwlr_foreign_toplevel`) plus a Carabiner edge-gesture feed (G9). Largest Lilac item | **B** (Lilac) |
+| `kwin/mobiletaskswitcher/plugin/mobiletaskswitchereffect.h:8-21`, `*.cpp`, `package/contents/ui/TaskSwitcher.qml:20` | The stock Lilac task switcher is a **KWin effect**: `KWin::QuickSceneEffect`, `TaskModel`, `EffectTouchBorder` edge gestures, `org.kde.kwin.private.effects` | Mobile overlay (`review/fedora45-6.8.3-overlay`, `plasma-mobile-6.8.1-mytop.patch`) adds `containments/taskpanel/qml/MytopTaskSwitcherWindow.qml`: a layer-shell overlay over `TaskManager.TasksModel` (activate, close), enabled by `MYTOP_PLASMA_WLR_TASKS=1` and `TaskPanel::triggerTaskSwitcher` | The **swipe-up/edge gesture** that opens it (effect used `EffectTouchBorder`): Carabiner has no touch-edge event for the shell (G9). Button/shortcut trigger works by construction | H (gesture), L (switcher) |
 | `kwin/scripts/convergentwindows` | KWin script that maximises/forces mobile window rules | none | Window policy by form factor, in Carabiner (G3, G9) | H |
 | `envmanager/config.h:79-80`; `envmanager/settings.cpp:23-28,79-83,198-235` | Writes `plasma-mobile/kwinrc`, then sends `/KWin reloadConfig`, `/Effects loadEffect/unloadEffect` (blur, mobiletaskswitcher, screenedge), `/Scripting unloadScript/start`, `/KWin reconfigure`. All sent with `QDBusConnection::send`, so no reply is awaited | Config files remain valid; no one reacts | Replace with a Carabiner profile switch (G3) | H |
 | `components/windowplugin/windowutil.cpp:47-67,127-138`; `components/mobileshellstate/windowlistener.cpp:10-52`; `containments/homescreens/halcyon/windowlistener.cpp`, `folio/windowlistener.cpp` | `KWayland::Client::PlasmaWindowManagement` (active window, close, minimise, showing-desktop) | The workspace overlay does not cover these; the Mobile overlay has not been audited here | Same as libtaskmanager row. Needs a `WindowListener` backend on foreign-toplevel | H |
 | `components/raiselockscreenplugin/CMakeLists.txt` | `kde_lockscreen_overlay_v1` | none | Raise above the lock (needed for calls, alarms). Carabiner must define a policy | M |
 | `components/shellsettingsplugin/kwinsettings.cpp:12-68`; `quicksettings/nightcolor/nightcolorutil.cpp:11-24`; `quicksettings/screenshot/screenshotutil.cpp:72`; `dbus/org.kde.KWin.ScreenShot2.xml` | `kwinrc`, `NightLight`, `ScreenShot2` | none | G7, G10 | M |
+
+
+### spectacle, krdp, kdeplasma-addons, kde-cli-tools (second pass)
+
+| Component | File:line | Needs from KWin | Replacement | Missing in Carabiner | Sev |
+| --- | --- | --- | --- | --- | --- |
+| spectacle | `src/ScreenShotEffect.cpp:17-23`; `src/Platforms/ImagePlatformKWin.h:40-191` | `org.kde.KWin.ScreenShot2` (screen, window, area, workspace) and `org.kde.kwin.Effects` | none | Screenshot service (G7); Spectacle has no other Wayland image platform in this tree | M |
+| spectacle | `src/Platforms/screencasting.cpp:20-77`; `VideoPlatformWayland.cpp:119-251,394-406`; `src/CMakeLists.txt:83` | `zkde_screencast_unstable_v1` for recording; `/KWin` interactive window query | Portal ScreenCast route | Same as xdg-desktop-portal-kde | M |
+| krdp | `src/PlasmaScreencastV1Session.cpp:37-87`; `src/CMakeLists.txt:10-14` | `zkde_screencast`, virtual monitors, `org.kde.KWin.EIS.RemoteDesktop connectToEIS` | none | Remote desktop is Windowcast's lane; krdp is retained for reference only (MANIFEST role "UI source only") | L |
+| kdeplasma-addons | `applets/colorpicker/grabwidget.cpp:65-70`; `kwin/` subtree (effects cube, window switchers) | `org.kde.kwin.ColorPicker pick`; KWin effects/switchers | Drop `kdeplasma-addons/kwin/*` from Lavender | Colour-picker service (G7) | L |
+| kde-cli-tools | `kdeinhibit/main.cpp:77-79` | `org.kde.KWin.NightLight Inhibit` | none | Night light (G10) | L |
+| breeze | `kdecoration/config/breezedetectwidget.cpp:32-34`, `breezeconfigwidget.cpp:121`, `kstyle/breezestyle.cpp:299` | `/KWin` window query and `reloadConfig` signal; style listens for it | none | Config reload signal only; harmless | L |
+
+Applications that ask for privileged globals use `X-KDE-Wayland-Interfaces=` in
+their `.desktop` files (see the warning in `spectacle/src/Platforms/screencasting.cpp:77`).
+That allow-list is enforced by KWin. Carabiner has its own private-connection
+model, so the field is advisory in Lavender.
+
+## 6.8.3 versus 6.8.4
+
+Method: for each component, the 6.8.3 version-bump commit and the 6.8.4 import
+parent in `mytop-plasma` history were diffed, counting changed lines that match
+`org.kde.KWin`, `org.kde.kwin`, `kwinrc`, `org_kde_plasma*`, `zkde*`,
+`kde_output*`, `kde_external*`, `KWayland::Client`, `activeOutputName`,
+`kwin_wayland`, `PlasmaWindow`. Same count on `plasma-workspace` using its
+`v6.8.3..v6.8.4` tags. Evidence: R (history only).
+
+| Component | KWin-pattern lines changed 6.8.3 to 6.8.4 | Files with KWin refs, 6.8.3 / 6.8.4 |
+| --- | --- | --- |
+| plasma-workspace, plasma-desktop, libplasma, kscreen, libkscreen, kscreenlocker, kglobalacceld, powerdevil, xdg-desktop-portal-kde, kpipewire, plasma-integration, systemsettings, plasma-mobile, spectacle, krdp, kdeplasma-addons, plasma-keyboard | **0** for every one | libkscreen 4/4, kscreen 4/4, plasma-desktop 15/15 (others not counted) |
+
+So every dependency in this audit exists identically on 6.8.3; only line numbers
+can differ (plasma-desktop, powerdevil and plasma-mobile have large unrelated
+diffs). No re-audit is needed for the owner's 6.8.3 host on KWin grounds.
+The tip used for 6.8.4 is the import parent, not verified to be the tag itself.
+
+## Existing overlays versus this audit
+
+* Workspace overlay `plasma-workspace-6.8.1-mytop.patch` covers: task model
+  (wlr foreign-toplevel), virtual desktops (ext-workspace), shell lock request,
+  logout, session config naming. It does **not** touch `showdesktop`, `krunner`,
+  `shellcorona` active-output, the input-device KCMs, `virtualkeyboard.cpp` or
+  libplasma popup roles.
+* Mobile overlay `plasma-mobile-6.8.1-mytop.patch` (branch
+  `review/fedora45-6.8.3-overlay`, head `23b802cb`) covers the task switcher UI
+  and power-menu/logout. It does **not** touch `windowplugin/windowutil.cpp`,
+  `mobileshellstate/windowlistener.cpp`, the homescreen `windowlistener.cpp`
+  files, `envmanager`, `raiselockscreenplugin` or `kwinsettings.cpp`.
 
 ## Gaps in Carabiner, ranked
 
@@ -224,13 +272,13 @@ must exclude those KCMs** or the module list shows modules that cannot work.
 | G6 | `org_kde_plasma_surface` equivalent for popup roles, or a mapping onto layer-shell popups | OSD, tooltips, notifications placement | §6 |
 | G7 | Screenshot and colour-picker service | Spectacle, portal Screenshot, Lilac quick setting | §7 |
 | G8 | On-screen keyboard host (`org.kde.KWin.VirtualKeyboard`) | Touch layout text input | §8 |
-| G9 | Lilac task switcher and edge gestures | Lilac | §9 |
+| G9 | Touch edge-gesture feed for the Lilac task switcher (the switcher UI itself is in the Mobile overlay) | Lilac gestures | §9 |
 | G10 | Night light, DPMS, blur, shadows | Comfort items | §10 |
 | G11 | Input-device configuration (libinput) interface | Mouse, Touchpad, Tablet KCMs | §11 |
 
 ## Patch proposals (shell side)
 
-Nothing was implemented in this lane, and no overlay patch was written. The two
+Nothing was implemented in this lane, and no overlay patch was written; per the 2026-12-03 coordinator table the lane is docs-only until the Carabiner and Lavender-assembly owners accept the design notes. The two
 candidates that are safe to write without a compiler are only worth doing after
 the protocol decisions in the design notes. Proposed overlay patches, in the
 `packaging/fedora45/*.patch` style, in order of value:
@@ -267,28 +315,22 @@ new files must carry their own `SPDX-License-Identifier`.
 
 ## Next audit targets
 
-1. `plasma-mobile` overlay `292c76d` versus 6.8.4: which `WindowListener` and
-   `WindowUtil` paths it already patches (owned by the bring-up session).
-2. KDE Frameworks plugins that carry hidden KWin dependencies: KWindowSystem
-   (Wayland plugin: `org_kde_plasma_window_management`), KIdleTime (idle
-   protocol), KGlobalAccel (client), KWindowEffects, LayerShellQt. Not in the repo.
+1. KDE Frameworks plugins need the framework sources (KWindowSystem, KIdleTime,
+   KGlobalAccel); not in the repo and not on this machine. Needs the owner's go-ahead to fetch.
+2. Hidden framework dependencies, same as item 1, plus `kwayland-integration` (subtree, read only by protocol list).
 3. `plasma-workspace` pieces not yet read line by line: `applets/notifications`,
    `applets/systemtray`, `libnotificationmanager`, `kcms/lookandfeel`, `krunner`
    shortcuts, `appmenu`, `ksplash`.
-4. `spectacle` (screenshot via KWin ScreenShot2 and `zkde_screencast`),
-   `kdeplasma-addons` colour picker (`org.kde.kwin.ColorPicker`), `krdp`
-   (`org.kde.KWin.EIS.RemoteDesktop`, `PlasmaScreencastV1Session.cpp:37-64`),
-   `kde-cli-tools kdeinhibit` (`NightLight`), `breeze` and `kdecoration` (`/KWin
-   reloadConfig`).
+4. Done in the second pass: spectacle, krdp, colour picker, kdeinhibit, breeze. Remaining: `plasma-nm`, `plasma-pa`, `bluedevil`, `discover`, `kinfocenter` (`kcms/kwinsupportinfo`), `plasma-setup`, `plasma-login-manager`.
 5. `plasma-keyboard` as the G8 candidate.
-6. Diff 6.8.3 against 6.8.4 for the rows above (the owner's host is on 6.8.3).
+6. Done: 6.8.3 to 6.8.4 shows no KWin-related change (see the section above).
 7. Runtime: with a build, watch `busctl --user monitor` for `org.kde.KWin` calls
    during a Mytop login to confirm the list. Not possible here (no builds, no session run).
 
 ## Not verified
 
 * Nothing was built, run or tested at runtime.
-* 6.8.3 line numbers were not checked.
+* 6.8.3 line numbers were not checked (only that no KWin-related line changed).
 * The existing overlay's behaviour against 6.8.4 was not checked.
 * Framework-side behaviour (KWindowSystem, KIdleTime, KGlobalAccel plugins) was
   inferred from Plasma call sites, not read.
