@@ -1586,3 +1586,30 @@ diff --git a/shell/dbus/org.kde.PlasmaShell.xml b/shell/dbus/org.kde.PlasmaShell
          const auto applets = cont->applets();
          for (auto applet : applets) {
              if (activateLauncher(applet)) {
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -858,7 +858,6 @@
+             addOutput(screen);
+         }
+     }
+-    extendMytopPanelLayout();
+     connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::handleScreenOrderChanged, Qt::UniqueConnection);
+     connect(m_screenPool, &ScreenPool::screenRemoved, this, &ShellCorona::handleScreenRemoved, Qt::UniqueConnection);
+ 
+@@ -868,6 +867,7 @@
+         KConfigGroup coronaConfig(config(), u"General"_s);
+         setImmutability((Plasma::Types::ImmutabilityType)coronaConfig.readEntry("immutability", static_cast<int>(Plasma::Types::Mutable)));
+     }
++    extendMytopPanelLayout();
+ }
+ 
+ #ifndef NDEBUG
+@@ -1231,7 +1231,7 @@
+ void ShellCorona::extendMytopPanelLayout()
+ {
+ #if USE_SCRIPTING
+-    if (!inMytopSession() || shell() != u"org.kde.plasma.desktop"_s || config()->isImmutable()) {
++    if (!inMytopSession() || shell() != u"org.kde.plasma.desktop"_s || immutability() != Plasma::Types::Mutable || config()->isImmutable()) {
+         return;
+     }
+     KConfigGroup group(config(), u"MytopPanelLayout"_s);
