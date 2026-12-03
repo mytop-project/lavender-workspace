@@ -304,7 +304,7 @@ Carabiner and `plasmashell` (not `plasma-login-manager`).
 
 | Rank | Gap | Milestone item | Why it blocks | Smallest unblocking step |
 | --- | --- | --- | --- | --- |
-| 1 | G1 output control | Four-monitor KScreen | Stock KScreen shows no outputs and cannot apply | Option A in `carabiner-protocol-notes.md` §1 (works with the unmodified Fedora libkscreen and kscreen packages) |
+| 1 | G1 output control | Four-monitor KScreen | Stock KScreen shows no outputs and cannot apply | Option A, accepted, spec in `carabiner-protocol-notes.md` §1 (registry/device 26, management 22; output globals must reach systemsettings, so not private-connection-only) |
 | 2 | G3 form factor / profile | Touch/docked layout switch | `TabletModeManager` absent, so tablet mode never engages. envmanager's effect and script calls are dropped | `mytop_form_factor_v1` (§3) plus consumers: libkscreen and portal settings patch, envmanager call replaced by one `set_profile` |
 | 3 | G8 on-screen keyboard | Touch layout usable | `virtualkeyboard.cpp:13` has no host; text entry on a touch-only device fails | Pick `plasma-keyboard` and `text-input-v3` / `input-method-v2` in Carabiner |
 | 4 | G2 global-shortcut host | Shell feels complete | No `org.kde.kglobalaccel`; app shortcut registration and KRunner key fail | Helper plus `mytop_global_shortcuts_v1` (§2). Carabiner's built-in keys cover the milestone meanwhile |
@@ -316,10 +316,9 @@ Carabiner and `plasmashell` (not `plasma-login-manager`).
 
 Items that need no Carabiner or shell work: do not start `startplasma-*`,
 `plasma-login-manager` or KWin units; hide the `kwin` KCMs; cut `Requires: kwin`
-from the Lavender subpackages. Also decide the fate of the `kded_kscreen` module:
-it restores saved layouts on start and would fight Carabiner's `output-layout`.
-Either disable it in the Mytop session, or make Carabiner's persistence the single
-writer (§1).
+from the Lavender subpackages. `kded_kscreen` does not exist in `kscreen` 6.8.3 or 6.8.4 (layouts are restored by
+KWin), so there is nothing to disable; Carabiner's persistence is the single writer
+(notes §1, correction 2).
 
 ## Patch proposals (shell side)
 
