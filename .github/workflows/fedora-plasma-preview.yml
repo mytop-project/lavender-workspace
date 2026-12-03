@@ -11,10 +11,6 @@ concurrency:
   group: fedora-plasma-preview-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  WORKSPACE_PACKAGING_REV: dc161e0074bca6c73d5bf58bfb1d9558dc7fedd2
-  MOBILE_PACKAGING_REV: 23b802cb55034e53811785cded6d505dca9c2f92
-
 jobs:
   rpm:
     if: github.ref == 'refs/heads/unstable' || startsWith(github.ref, 'refs/heads/review/')
@@ -35,30 +31,18 @@ jobs:
         with:
           persist-credentials: false
           path: workflow
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mytop-project/plasma-workspace
-          ref: ${{ env.WORKSPACE_PACKAGING_REV }}
-          persist-credentials: false
-          path: workspace-packaging
           sparse-checkout: packaging/fedora45
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mytop-project/plasma-mobile
-          ref: ${{ env.MOBILE_PACKAGING_REV }}
-          persist-credentials: false
-          path: mobile-packaging
-          sparse-checkout: packaging/fedora45
-      - name: Build and check the Fedora 45 preview packages
+      - name: Build and check the parallel Lavender Plasma packages
         shell: bash
         env:
           PLASMA_VERSION: ${{ matrix.plasma }}
+          PACKAGING_REV: ${{ github.sha }}
         run: |
-          bash workflow/packaging/fedora45/build-preview-rpms.sh \
-            "$PWD/workspace-packaging" "$PWD/mobile-packaging" "$PWD/repository"
+          bash workflow/packaging/fedora45/build-lavender-rpms.sh \
+            "$PWD/workflow" "$PWD/repository"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mytop-fedora-45-x86_64-plasma-${{ matrix.plasma }}-preview
+          name: lavender-fedora-45-x86_64-plasma-${{ matrix.plasma }}
           path: repository/
           if-no-files-found: error
 
@@ -79,7 +63,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: mytop-fedora-45-x86_64-plasma-6.8.4-preview
+          name: lavender-fedora-45-x86_64-plasma-6.8.4
           path: site/unstable/45/x86_64
       - name: Install the opt-in repository file
         run: cp packaging/fedora45/mytop-plasma-preview.repo site/

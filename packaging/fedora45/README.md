@@ -1,79 +1,42 @@
-# Fedora 45 Plasma preview
+# Lavender Plasma Workspace, installed beside stock Plasma
 
-The [Fedora preview workflow](../../.github/workflows/fedora-plasma-preview.yml)
-pins
-[Plasma Workspace](https://github.com/mytop-project/plasma-workspace/tree/3bc3dddab6b620cdfc59a47bd1230ca61e8845b8/packaging/fedora45)
-and [Plasma Mobile](https://github.com/mytop-project/plasma-mobile/tree/2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e/packaging/fedora45).
-These Fedora 6.8.1 overlays include the source RPM checksums, patch
-provenance and the per-display task fixes. Workspace also includes the separate
-Mytop desktop layout, with a taskbar on each display detected at first login.
+`lavender-plasma-workspace.spec` repackages the Fedora 45 Plasma Workspace
+sources (6.8.3 and 6.8.4 source RPMs, checksums in
+`build-lavender-rpms.sh`) with the Mytop source patch
+(`plasma-workspace-6.8.1-mytop.patch`). It replaces the earlier overlay of the
+Fedora spec, which kept Fedora's package names and paths and therefore
+replaced stock Plasma.
 
-## Unstable preview repository
+## What it builds
 
-The Fedora Plasma preview workflow builds only on `unstable` and uses the
-two exact packaging revisions pinned in the workflow. It verifies both
-source RPM checksums, builds Workspace first, installs its matching
-development packages for Mobile, and checks that the resulting package
-set installs in the Fedora 45 x86_64 build container. The repository
-artifact includes its packaging revisions.
+| Package | Contents (all under `/usr/lib/lavender`) |
+| --- | --- |
+| `lavender-plasma-workspace` | `bin/plasmashell`, `bin/plasmashell.mytop-adapters-v1`, QML `org.kde.plasma.private.kicker`, `org.kde.plasma.shell` |
+| `lavender-plasma-workspace-libs` | `lib64/libkworkspace6.so.6*`, `lib64/libtaskmanager.so.6*`, QML `org.kde.kworkspace`, `org.kde.taskmanager` |
 
-The Mytop compositor's native desktop repository supplies
-`mytop-plasma-session`, which adds the Plasma login entry. The separate
-Plasma preview repository supplies the patched Workspace RPMs that provide
-the separate desktop layout, per-display tasks and workspace widgets, plus
-optional Mobile RPMs. The Mytop login detects the Workspace package marker
-and enables the adapters when the compositor supports the private shell
-connection. Set `MYTOP_PLASMA_ADAPTERS=0` to opt out or `1` for an older
-patched Workspace package without the marker.
+These are the only five pieces the Mytop patch changes (`shell/`,
+`libkworkspace/`, `libtaskmanager/`, `applets/kicker/`). Everything else in
+Plasma Workspace, plus libplasma, Plasma Desktop, KWin, KDE Frameworks and Qt,
+is consumed from the host unchanged. The package `Requires` the stock
+`plasma-workspace`, `plasma-desktop` and `libplasma` at exactly the same
+upstream version.
 
-Publication requires GitHub Pages configured to deploy through Actions on
-this Workspace fork. The provided `mytop-plasma-preview.repo` is disabled
-by default. Plasma RPMs overlay Fedora's package names. Use the matching
-Workspace and Mobile packages when opting into the mobile preview. The
-existing LXQt session remains the native desktop default. The Fedora
-container installation check does not exercise session startup or
-Bazzite's deployment transaction.
+The build keeps `CMAKE_INSTALL_PREFIX=/usr`, so the shell keeps the stock
+locations of every helper it launches. The files are then moved into the
+prefix. Nothing is registered with `ldconfig`, no autostart entry, D-Bus
+service, systemd unit, polkit file, icon, portal setting or session entry is
+installed, and the packages provide no soname or capability that stock Plasma
+provides. The Lavender session finds the files through `PATH`,
+`LD_LIBRARY_PATH` and `QML_IMPORT_PATH` (see the session scripts in
+`desktop-linux`). The workflow check fails if any file or `Provides` overlaps
+the stock packages of the same release, if a package declares `Conflicts` or
+`Obsoletes`, or if a file sits outside the prefix.
 
-## Workspace overlay patch set (6.8.1-3 base)
+Stock Plasma installs these upstream names elsewhere
+(`/usr/bin/plasmashell`, `/usr/lib64/libkworkspace6.so.6`, ...). Do not
+install the earlier `6.8.3-1.mytop.1` RPMs with the stock names beside these;
+they replace stock Plasma.
 
-This patch set uses the Fedora 45
-[Plasma Workspace 6.8.1-3 source RPM](https://kojipkgs.fedoraproject.org/packages/plasma-workspace/6.8.1/3.fc45/src/plasma-workspace-6.8.1-3.fc45.src.rpm).
-Its SHA-256 is
-`fd5558354458241d3497ce5fc2ae67807c5a19723c4b3c6d6f14f188110ab0c0`.
-
-1. Verify the checksum and extract the RPM into a staging directory with
-   `rpm2cpio plasma-workspace-6.8.1-3.fc45.src.rpm | cpio -id`.
-2. Apply [the spec delta](plasma-workspace.spec.patch) in the staging
-   directory with `patch --fuzz=0 -p1 < /path/to/plasma-workspace.spec.patch`.
-3. Put [the Mytop source patch](plasma-workspace-6.8.1-mytop.patch) beside
-   the original RPM sources. Keep the KDE archive, signature and Fedora
-   patches from the source RPM. The spec applies the Mytop patch after
-   Fedora's patches and builds both adapters using the Wayland protocols
-   and [wlr-protocols-devel](https://packages.fedoraproject.org/pkgs/wlr-protocols/wlr-protocols-devel/fedora-45.html).
-
-The spec retains the Fedora package names and uses release
-`3.mytop.2.fc45`. Keep matching Workspace subpackages together because
-Fedora pins some of their dependencies to the full release. Use the
-[matching Plasma Mobile packaging](https://github.com/mytop-project/plasma-mobile/tree/packaging/fedora45/packaging/fedora45)
-for the mobile shell. The specs preserve Fedora's KWin package dependencies.
-The native Mytop session starts the Mytop compositor and Plasma Shell.
-The Workspace RPM installs a versioned marker beside plasmashell when both
-adapters are built, so the Mytop login can select the private connection.
-
-The source patch carries commits `a27798d`, `a7c4f5e`, `977661e`,
-`f5eb342`, `16260e9`, `31b265f` and `fc2e6c9` from the 6.6.7 port. The 6.8.1 adaptation keeps the newer
-source's Wayland-only model selection and Qt-generated private protocol
-code. It also backports the Plasma application menu's Lock action from
-`deb7ef7`. The native action requires compositor commit `21a0267`, a
-configured locker and the launcher's private Plasma adapters. Use
-**Super+Escape** when the private Lock capability is unavailable. Stock
-Plasma continues to use its screen-lock service.
-
-New Mytop desktop profiles remember the number of screens they have
-initialized. If another monitor appears later, the shell adds its default
-taskbar without restoring panels removed from previously initialized screens.
-The primary screen still owns the tray. Existing custom profiles keep their
-current setup.
-
-The source patch and spec delta reapplied with zero fuzz. Package builds
-and runtime verification remain pending.
+The patched shell is built against the host's Plasma release. After the host
+moves to a new Plasma release, install the Lavender build with the same
+release, or remove Lavender first (INSTALL.md in the Bazzite package folder).
