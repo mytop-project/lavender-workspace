@@ -91,13 +91,7 @@ interface: 'wl_shm' interface: 'wl_seat' interface: 'ext_idle_notifier_v1' inter
    8263    4003  1-01:15:33 Ssl  /usr/bin/systemsettings kcm_powerdevilprofilesconfig
  709806    4003    16:53:45 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 89e4e2eaf56976
  816920    4003    16:06:13 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 43c5765ff75ed5
-1919309 1818019       06:15 Ss   bash -c source /var/home/rootless/.distrobox-homes/ai-host/.claude/shell-snapshots/snapshot-bash-1796314547383-l6ai0q
 1927615    4003       02:05 Sl   /usr/lib/polkit-1/polkitd --no-debug
-1930294 1930285       00:31 S    timeout 120 distrobox-host-exec distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspac
-1930296 1930294       00:31 S    /bin/sh /usr/bin/distrobox-host-exec distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-wor
-1930317 1930296       00:31 Sl   host-spawn --no-pty distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspace-mytop/1b8e
-1930322    4870       00:31 Ss   /usr/bin/sh /usr/bin/distrobox enter lavender-f45 -- sh -c sh /tmp/claude-1000/-home-rootless-dev-workspace-mytop/1b8
-1930327 1930322       00:31 Sl   podman exec --interactive --detach-keys= --user=rootless --workdir=/run/host/tmp/claude-1000/-home-rootless-dev-works
 1930425    4003       00:31 Ss   /usr/bin/conmon --api-version 1 -c 89e4e2eaf56976c7f176068a2df84cf933d203f3511190ac187a965c3ee3844c -u 94ec8173968439
 1930434 1930428       00:31 S    timeout 60 mytop-session --native-lavender
 1930436 1930434       00:31 S    /usr/bin/dbus-run-session -- sh -c printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/lavrun/2/bus; exec "$@" sh mytop-comp
