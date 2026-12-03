@@ -47,17 +47,101 @@ proposal were wrong. Both are corrected below and need the owner's confirmation.
    owns restore and persistence, which Carabiner already does for `output-layout`.
    Nothing needs disabling. (To double-check on Bazzite: `busctl --user call
    org.kde.kded6 /kded org.kde.kded6 loadedModules` should not list `kscreen`.)
-3. **Public socket, not private.** KScreen's KCM runs inside `systemsettings`,
-   and `kscreen-doctor`, `kscreenctl` and `kscreen_osd_service` are ordinary
-   processes. None of them is the shell and none gets the private shell
-   connection. Binding the output globals on the private connection only would
-   leave KScreen blind. Recommendation: keep the globals off the public display
-   by default and let `filter_global` (`main.c:5096`) show them to a **client
-   allow-list** checked with `wl_client_get_credentials` and `/proc/<pid>/exe`
-   (systemsettings, `kscreen-doctor`, `kscreenctl`, `kscreen_osd_service`, the
-   shell), same uid, never to compartment clients, refused while locked. This
-   needs an owner decision because it widens the README's current rule that
-   public-socket applications get no privileged protocols.
+3. **Public socket, not private-only (accepted with conditions, see the next section).**
+   KScreen's KCM runs inside `systemsettings`, and `kscreen-doctor`, `kscreenctl`
+   and `kscreen_osd_service` are ordinary processes. None of them is the shell and
+   none gets the private shell connection, so a private-only global would leave
+   KScreen blind. The owner accepted exposing them through an allow-list.
+
+## Accepted decision: who may see and change outputs
+
+Accepted by the Carabiner owner (2026-12-03), condition on correction 3:
+the write side is stricter than the read side, and guests never see either.
+
+| Global | Tier | Who | Never |
+| --- | --- | --- | --- |
+| `kde_output_management_v2` (rearrange, disable, rescale displays) | **Write** | Only clients the compositor itself launched as trusted settings clients (below), or the shell connection if the owner wants the plasmoid to apply changes | Any other client on the public socket; compartment, guest, container or VM surfaces; any client while the session is locked or sleeping |
+| `kde_output_device_registry_v2` and `kde_output_device_v2` (listing) | **Read** | The same clients, the shell connection (`panel_client`, needed by the KScreen plasmoid and OSD), and optionally the exe allow-list below | Guest, container and VM connections; clients created through a Wayland security context; locked session |
+
+The tier is a property of the *client object*, decided when the client is created,
+not of the process name it later reports.
+
+### What the existing code already identifies as trusted
+
+Read in `mytop-compositor` `integration/mytop-workstation` @ `3c963d5`
+(`main.c`; no pid or exe check exists for public-socket clients today):
+
+* **Private socketpair clients, identified by object:** `server->panel_client`
+  (shell, created in `start_child` at `main.c:1646-1669` and `attach_panel_client`),
+  `server->lock_client`, `server->portal_client`, window-capture share clients
+  (`window_capture_is_client`), compartment views
+  (`compartment_views[i].client`, `attach_compartment_view`, `main.c:5185-5195`) and
+  the XWayland client. Each is created from a compositor-made socketpair or an
+  inherited fd validated by `attach_private_client` (AF_UNIX stream, CLOEXEC;
+  `main.c:5148-5170`), so provenance is the file descriptor, not a claim by the client.
+* **Per-client global gating:** `filter_global` (`main.c:5096-5159`) is installed with
+  `wl_display_set_global_filter` (`:5916`). It already returns private globals only to
+  the matching client (`shell_lock_global`, `workspace_server_global`, `taskbar`,
+  lock manager) and, for compartment views, allows only the list in
+  `compartment_view_global` (`:5083-5094`). **Its last line is `return true`, so any
+  new global is public unless it is listed.** Add the output globals explicitly before
+  that line.
+* **Process tracking:** spawned children carry a `child_kind` and process group
+  (`main.c:1635-1700`, `reap_children` at `:2030`); locker, portal and capture
+  children are killed with their connection. `SCM_CREDENTIALS` is read only on the
+  compartment control channel (`main.c:5284-5301`).
+* **Not present:** `SO_PEERCRED`/`wl_client_get_credentials` on the public socket,
+  `/proc/<pid>/exe` checks, and `wp_security_context_v1`.
+
+### Mechanism recommended
+
+1. **Primary: compositor-launched settings client (provenance by socketpair).**
+   Add a shell request `mytop_session_services.open_settings(module)` (shell
+   connection only) with a fixed list of modules (`kcm_kscreen`). The compositor
+   spawns a fixed absolute path from `--settings-launcher PATH` (same pattern as
+   `--capture-client` and `--portal-capture-launcher`), creates a socketpair, passes
+   one end as `WAYLAND_SOCKET`, and records the resulting `wl_client` as
+   `settings_client` with tier **Write**. The launcher execs `systemsettings kcm_kscreen`.
+   `filter_global` then shows the output globals only if `client == settings_client`.
+   At most one at a time; revoked (client destroyed) on lock, sleep, logout, or when
+   the child exits. This identifies the client by how it was created, so renaming a
+   binary, `LD_PRELOAD` or copying files does not help an attacker on the socket.
+2. **Read tier for the shell and OSD.** `panel_client` gets registry and device
+   (read) so the KScreen plasmoid and `kscreen_osd_service` work if the supervisor
+   starts the OSD service through the same launcher mechanism (`osd_client`, Read
+   tier). No Write for either unless the owner wants the plasmoid to apply layouts.
+3. **Optional second factor for CLI tools: exe allow-list (Read only).**
+   If `kscreen-doctor -o` from a terminal is wanted, add `--output-read-exe PATH`
+   (repeatable). On connect (use a `wl_display` client-created listener), read
+   `wl_client_get_credentials`, require same uid, resolve `/proc/<pid>/exe` and compare
+   with the list. Weak against any same-uid attacker (it can launch the real
+   binary with a preload), so it must never grant Write and is off by default.
+   Write-capable `kscreen-doctor` is only available through the launcher.
+4. **Guests.** Compartment views stay on `compartment_view_global`'s list (the output
+   globals are not in it). When any client connects through a security context
+   (a sandbox socket), if support is added later, deny both tiers regardless of exe.
+5. **Locked session.** Return false for every output global when `server->locked`
+   (same as the portal rule at `main.c:5108`) and destroy `settings_client` on lock.
+   `apply()` also returns `failed` while locked or sleeping (spec §1.3).
+
+### Alternative if no reliable client identity exists
+
+If the owner does not want the launcher mechanism or the compositor cannot identify
+the settings client, keep the output globals on the **private shell connection only**
+and make the shell the only client: ship the KScreen KCM inside the shell process
+(plasmashell hosting `kcm_kscreen` in a window; a patch in `plasma-workspace`, and
+not how systemsettings loads KCMs today), or run `kscreen-doctor` and `systemsettings`
+from the shell with the shell's socket passed through. Cost: a plasmashell patch,
+and `kscreen-doctor` is unavailable to terminals. Display arrangement then continues
+to work through `output-layout` plus `lavender-display-layout` meanwhile.
+
+### Same tiers for the other new interfaces
+
+`mytop_global_shortcuts_v1` (G2), `mytop_form_factor_v1` (G3) and
+`mytop_virtual_keyboard_v1` (G8) follow the same rule: shell connection or a
+compositor-launched trusted helper, never the public socket, withheld from guests
+and while locked (the input-method and text-input globals needed by ordinary
+applications are the exception; those are standard client protocols and stay public).
 
 ## 1. Output management (G1): implementer spec
 
@@ -65,8 +149,8 @@ proposal were wrong. Both are corrected below and need the owner's confirmation.
 
 | Global | Version | Visible to | Source |
 | --- | --- | --- | --- |
-| `kde_output_device_registry_v2` | 26 | allow-listed clients (see correction 3) | `libkscreen/backends/kwayland/waylandoutputdevice.cpp:25` |
-| `kde_output_management_v2` | 22 | same | `waylandconfig.cpp:30`, `waylandoutputmanagement.cpp:12` |
+| `kde_output_device_registry_v2` | 26 | Read tier (see "Accepted decision: who may see and change outputs") | `libkscreen/backends/kwayland/waylandoutputdevice.cpp:25` |
+| `kde_output_management_v2` | 22 | Write tier only | `waylandconfig.cpp:30`, `waylandoutputmanagement.cpp:12` |
 | `kde_output_order_v1` | 1 | unchanged | existing `output_order.c` |
 
 `kde_output_device_v2` objects are not globals: the registry creates one per output
@@ -197,9 +281,11 @@ Session wiring (what the Mytop session sets; no KScreen-specific variable is nee
 * No `KSCREEN_BACKEND`, no `KSCREEN_BACKEND_ARGS`, no kded setting. The stock
   backend is selected by default and talks to whatever `WAYLAND_DISPLAY` the client
   has (`libkscreen/src/backendmanager.cpp:57-62`).
-* Apps and the KCM must reach the allow-listed output globals through the public
-  `WAYLAND_DISPLAY` (correction 3). The shell, which owns the private connection, does
-  not need them.
+* The KCM reaches the output globals only when started through the compositor's
+  settings launcher (see "Accepted decision: who may see and change outputs");
+  the launcher passes the socket as `WAYLAND_SOCKET`, so no `WAYLAND_DISPLAY` change
+  is needed. A systemsettings started any other way sees no output globals and the
+  Display module is empty.
 * `plasma-kscreen-osd.service` (`kscreen/osd/plasma-kscreen-osd.service`) is `PartOf`
   `graphical-session.target`. Start it from the Mytop session or leave it off; it only
   draws the display-change OSD.
