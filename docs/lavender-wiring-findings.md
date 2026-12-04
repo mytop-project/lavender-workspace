@@ -17,7 +17,7 @@ Not seen: any rendered pixels. No screenshot path exists (Carabiner has no publi
 | S6 | Polkit agent | Not started in nested; direct logins start it via `--polkit-agent` | By design for nested | Not run here: would register for the host's real login session beside the stock agent | U. Needs VM or real login |
 | S7 | XWayland | None in nested, so `xembedsniproxy`: "failed to claim ownership of Systray Manager" | `--xwayland` only for direct logins | none | O; direct-login path U |
 | S8 | Portal backends | `Settings` read works (color-scheme, accent) through the KDE backend; ScreenCast, Screenshot and RemoteDesktop absent as configured. But `GlobalShortcuts` (v1) and `InputCapture` are still advertised although `org.kde.kglobalaccel` and KWin EIS do not exist | `mytop-lavender-portals.conf` maps only three interfaces; `default=gtk`. Which backend serves FileChooser was not verified | Add `GlobalShortcuts=none`, `InputCapture=none` (until C1/C2 land) and an explicit FileChooser mapping | FIXED in `mytop-lavender-portals.conf` (`GlobalShortcuts=none`, `InputCapture=none`); NOT run-tested because Lavender's share dir wins over any overlay; CI only checks the file installs. FileChooser mapping still open |
-| S9 | systemsettings KWin modules | Test bed has 12 KWin-only KCM plugins (`kcm_kwin_*`, `kcm_kwindecoration`, `kcm_kwintabbox`, `kcm_virtualkeyboard`, `kcm_nightlight`, ...); the mouse KCM logs `Error getting device list from KWin` | Stock `kwin` package installed, stock systemsettings lists its KCMs | Shadow `.desktop` files do NOT work (kcmshell6 still lists all 13). Instead ship `[KDE Control Module Restrictions]` in Lavender's `etc/xdg/kdeglobals`; `KAuthorized::authorizeControlModule` returns false for them (tested in a scratch home). Whether systemsettings filters its page list on this is not verified (no rendering) | O (listing, run 3); fix U |
+| S9 | systemsettings KWin modules | Test bed has 12 KWin-only KCM plugins (`kcm_kwin_*`, `kcm_kwindecoration`, `kcm_kwintabbox`, `kcm_virtualkeyboard`, `kcm_nightlight`, ...); the mouse KCM logs `Error getting device list from KWin` | Stock `kwin` package installed, stock systemsettings lists its KCMs | Shadow `.desktop` files do NOT work (kcmshell6 still lists all 13). Instead ship `[KDE Control Module Restrictions]` in Lavender's `etc/xdg/kdeglobals`; `KAuthorized::authorizeControlModule` returns false for them (tested in a scratch home). Source check (`systemsettings` `app/kcmmetadatahelpers.h:58,123` and `app/ModuleView.cpp:253`): both the page list and the module loader call `KAuthorized::authorizeControlModule(pluginId)`, so the pages are dropped and refuse to load there. `kcmshell6 <id>` does not check it and still opens; that is expected. Not seen on screen (no rendering) | O (listing, run 3); fix U |
 | S10 | plasma-welcome | `kded_plasma_welcome` launched `plasma-welcome` in a fresh Lavender profile | First-run logic | Seed `plasma-welcomerc` in Lavender's config root | FIXED (`etc/xdg/plasma-welcomerc` with `LastSeenVersion=99.0.0` in Lavender's prefix); run 8: no `plasma-welcome` process |
 | S11 | Version skew | dnf installed kscreen, bluedevil, plasma-nm, systemmonitor, krdp, discover, vault, thunderbolt, disks, firewall, welcome, gtk-config at **6.8.4** beside 6.8.3 libkscreen/plasma-pa/workspace; `kwin` 6.8.3 pulled in | Fedora repo state | Ask the user whether the Bazzite layering should pin 6.8.3 | O |
 
@@ -101,3 +101,21 @@ Every item whose compositor half now exists on the private connection needs a co
 3. data-control: **still fails** end to end (run 12, see C7).
 4. Tablet switch only after first event: not testable in the nested run (no tablet-mode switch).
 5. No real Plasma/KWin consumer: confirmed, nothing in the packaged shell binds the new private protocols.
+
+## Testing `lavender-screensaver-bridge` in a session
+
+What it is: a small Python/Gio service in the `lavender-screensaver-bridge` subpackage, started by D-Bus activation from `/usr/lib/lavender/share/dbus-1/services/org.freedesktop.ScreenSaver.service`. It owns `org.freedesktop.ScreenSaver` on `/ScreenSaver` and `/org/freedesktop/ScreenSaver`.
+
+- `Inhibit(app, reason)` returns a cookie and forwards to `org.freedesktop.PowerManagement.Inhibit.Inhibit` (Power Devil). `UnInhibit(cookie)` releases it. A holder that leaves the bus is released through `NameOwnerChanged`.
+- `Lock()` runs `loginctl lock-session`. `GetActive`/`SetActive` return false, `Throttle` returns 0.
+
+Check in a Lavender session (from a terminal inside it):
+
+```bash
+gdbus call --session -d org.freedesktop.ScreenSaver -o /org/freedesktop/ScreenSaver -m org.freedesktop.ScreenSaver.Inhibit test "bridge check"   # prints (uint32 N,)
+busctl --user list | grep -E 'ScreenSaver|Solid.PowerManagement'   # both names present
+qdbus6 org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement/PolicyAgent org.kde.Solid.PowerManagement.PolicyAgent.ListInhibitions
+gdbus call --session -d org.freedesktop.ScreenSaver -o /org/freedesktop/ScreenSaver -m org.freedesktop.ScreenSaver.UnInhibit N
+```
+
+Known limit: in the test bed, Power Devil showed no inhibition even for a direct caller (no session backend), so the effect on Power Devil is not confirmed. Only the bridge's own cookie handling is. Do not call `Lock` on a shared host: it locks the real login session.
