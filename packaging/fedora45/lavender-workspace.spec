@@ -39,6 +39,7 @@ URL:            %{?lavender_workspace_url}%{!?lavender_workspace_url:https://exa
 
 Source0:        %{stock_source}-%{version}.tar.xz
 Patch108:       lavender-workspace-mytop.patch
+Source1:        lavender-screensaver-bridge
 
 BuildRequires:  wayland-protocols-devel >= 1.42
 BuildRequires:  pkgconfig(wlr-protocols)
@@ -48,6 +49,7 @@ Requires:       lavender-shell = %{version}-%{release}
 Requires:       lavender-libkworkspace = %{version}-%{release}
 Requires:       lavender-libtaskmanager = %{version}-%{release}
 Requires:       lavender-kicker-plugin = %{version}-%{release}
+Requires:       lavender-screensaver-bridge = %{version}-%{release}
 
 %description
 Meta package for Lavender's own workspace pieces, built from KDE Plasma
@@ -88,6 +90,17 @@ Requires:       plasma-workspace-libs%{?_isa} = %{version}
 %description -n lavender-kicker-plugin
 Lavender's copy of the application menu QML plugin with the lock action.
 
+%package -n lavender-screensaver-bridge
+Summary:        Keeps the screen awake for applications that ask, in Lavender
+BuildArch:      noarch
+Requires:       python3
+Requires:       python3-gobject-base
+Requires:       plasma-workspace = %{version}
+%description -n lavender-screensaver-bridge
+Answers org.freedesktop.ScreenSaver on Lavender's own session bus and passes
+each request on to Power Devil's inhibitions, because Lavender has no screen
+locker hosted inside its compositor to answer it.
+
 %prep
 %autosetup -p1 -n %{stock_source}-%{version}
 
@@ -124,6 +137,10 @@ done
 for qml in org/kde/kworkspace org/kde/taskmanager org/kde/plasma/private/kicker org/kde/plasma/shell; do
     take "lib64/qt6/qml/$qml" "lib64/qt6/qml/$qml"
 done
+install -D -m 755 %{SOURCE1} "$lav/libexec/lavender-screensaver-bridge"
+install -d "$lav/share/dbus-1/services"
+printf '[D-BUS Service]\nName=org.freedesktop.ScreenSaver\nExec=%s/libexec/lavender-screensaver-bridge\n' \
+    '%{lavender_prefix}' > "$lav/share/dbus-1/services/org.freedesktop.ScreenSaver.service"
 # Where the session script points XDG_CONFIG_DIRS for Lavender-only defaults.
 install -d "$lav/etc/xdg" "$lav/share"
 
@@ -155,6 +172,7 @@ libs() { # libs NAME LIB QML
 libs libkworkspace libkworkspace6 lib64/qt6/qml/org/kde/kworkspace
 libs libtaskmanager libtaskmanager lib64/qt6/qml/org/kde/taskmanager
 list kicker lib64/qt6/qml/org/kde/plasma/private/kicker
+list screensaver libexec/lavender-screensaver-bridge share/dbus-1/services/org.freedesktop.ScreenSaver.service
 # Nothing may be left behind that no list owns.
 (cd %{buildroot} && find . ! -type d | sed 's|^\.||') | sort > %{_builddir}/all.list
 cat %{_builddir}/files-*.list | grep -v '^%dir' | sort -u > %{_builddir}/owned.list
@@ -162,6 +180,9 @@ diff %{_builddir}/all.list %{_builddir}/owned.list
 
 %check
 test -x %{buildroot}%{lavender_prefix}/bin/plasmashell
+test -x %{buildroot}%{lavender_prefix}/libexec/lavender-screensaver-bridge
+python3 -m py_compile %{buildroot}%{lavender_prefix}/libexec/lavender-screensaver-bridge
+find %{buildroot} -name __pycache__ -prune -exec rm -rf {} +
 test -r %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
 grep -Fx lavender-adapters-v1 %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
 # Nothing outside the private prefix and the package's license directory.
@@ -181,6 +202,9 @@ test -z "$bad" || { printf 'Outside the Lavender prefix:\n%s\n' "$bad" >&2; exit
 %license LICENSES
 
 %files -n lavender-kicker-plugin -f %{_builddir}/files-kicker.list
+%license LICENSES
+
+%files -n lavender-screensaver-bridge -f %{_builddir}/files-screensaver.list
 %license LICENSES
 
 %changelog

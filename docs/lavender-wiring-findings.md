@@ -65,3 +65,32 @@ Not seen: any rendered pixels. No screenshot path exists (Carabiner has no publi
 
 ## Only works in software rendering / never run on hardware
 Everything above ran with pixman rendering inside an outer window. Not exercised: real outputs and multi-monitor, touch, direct login (`--polkit-agent`, XWayland, logind lock-before-sleep, idle lock), audio, Bluetooth, battery/UPower, session logout and restore, screen casting, any rendered pixel.
+
+## Re-check on Carabiner 0.1-20.1 (runs 9-11, fresh scratch homes)
+
+Build under test: `mytop-compositor`/`lavender-session` 0.1-20.1, `lavender-shell` 6.8.3 lavender.2.1, stock 6.8.3/6.8.4 mix as before. The compositor now ships the shortcut host, form-factor, virtual-keyboard, output-management and data-control protocols, but only on the private shell connection, and the packaged shell patch has no consumer for any of them (grep of `lavender-workspace-mytop.patch`: only the lock, toplevel, workspace and logout protocols). Evidence: `docs/lavender-wiring-evidence/run9-11`.
+
+| Finding | Now | Evidence |
+|---|---|---|
+| S1 config isolation | Fixed, unchanged | run 9 |
+| S2 `$HOME` leaks | Still open: `.gtkrc-2.0` and `.var` appear in the scratch home | run 9 |
+| S3 autostart | Fixed. Runner started gmenudbusmenuproxy, kaccess, nvidia-settings-load (host driver helper, also stock Plasma behavior), kdeconnectd, xembedsniproxy; Power Devil skipped in nested | run 9 session log |
+| S4 KSplash | Fixed: service present and activatable. The libdbus assertion text was not re-checked | run 9 |
+| S5 teardown orphans | Not re-tested; my harness still reaps | n/a |
+| S6 polkit agent, S7 XWayland | Not exercised | n/a |
+| S8 portals | Fixed: interfaces now exclude GlobalShortcuts, InputCapture, ScreenCast, Screenshot, RemoteDesktop. FileChooser mapping still open | run 9 |
+| S9 KWin KCMs listed | Still open: `kcmshell6 --list` shows 11 KWin entries | run 10 |
+| S10 welcome seed | Not re-observed on 20.1 (fixed in run 8) | run 8 |
+| S11 version skew | Still open | run 9 |
+| C1 KGlobalAccel | Still open: `org.kde.kglobalaccel` has no owner. The protocol host exists; the Qt helper hosting `KGlobalAccelD` and a consumer in the shell are missing | run 9 |
+| C2 `org.kde.KWin`, tablet mode | Still open: no owner, `TabletModeManager` unanswered; `mytop_form_factor_v1` is unconsumed | run 9 |
+| C3 output management | Still open: `kscreen-doctor -o` prints nothing | run 9 |
+| C4 DPMS | Not re-tested | n/a |
+| C5 screen saver | Bridge written (`packaging/fedora45/lavender-extras`, subpackage `lavender-screensaver-bridge`). It activates on demand (also requested by the KDE portal backend), returns cookies and forwards to Power Devil. Whether Power Devil then holds the inhibition could not be confirmed: in the test bed Power Devil reports no inhibition even for a direct caller. `org.kde.screensaver` and idle auto-lock remain open | runs 10, 11 |
+| C6 text input | Fixed for applications: `zwp_text_input_manager_v3` v1 on the public socket | run 9 |
+| C7 clipboard | Klipper set/get works. Observing another client's selection could not be tested (no `wl-copy` in the test bed) | run 10 |
+| C8, C9, C10 | Still open (no `org_kde_plasma_shell`, screencast, presentation-time, tablet, shortcuts-inhibit, security-context globals) | run 9 |
+| C11 | Unchanged | run 9 |
+
+### Blocked on shell-side work (not started)
+Every item whose compositor half now exists on the private connection needs a consumer inside plasmashell, which is the only holder of that connection: hosting `KGlobalAccelD` with a platform plugin for `mytop_global_shortcuts_v1`; a `org.kde.KWin.TabletModeManager` and virtual-keyboard facade from `mytop_form_factor_v1` and `mytop_virtual_keyboard_v1`; a libkscreen backend for the output-management protocol; and the clipboard check. These are C++ patches to the shell, built only by the RPM workflow, and need a rebuilt workspace to test. Session-script items are left as notes while the session files move to `lavender-session`: decide S2, run the autostart helper's list through review, extend teardown (S5).

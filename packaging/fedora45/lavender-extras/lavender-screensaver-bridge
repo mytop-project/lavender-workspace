@@ -1,0 +1,129 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""org.freedesktop.ScreenSaver for Lavender.
+
+Stock Plasma answers this interface from the screen locker hosted inside KWin.
+Lavender has no such host, so video players, browsers and presentation tools
+that ask to keep the screen awake would fail. This bridge accepts those
+requests on the session bus and turns each one into a Power Devil inhibition
+(org.freedesktop.PowerManagement.Inhibit), so idle dimming, screen off and
+automatic sleep wait while an application holds one. A holder that exits
+without releasing is dropped. Lock() asks the login manager to lock the
+session; the compositor owns the lock itself.
+"""
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+INTERFACE = "org.freedesktop.ScreenSaver"
+PATHS = ("/ScreenSaver", "/org/freedesktop/ScreenSaver")
+XML = """
+<node>
+  <interface name="org.freedesktop.ScreenSaver">
+    <method name="Lock"/>
+    <method name="SimulateUserActivity"/>
+    <method name="GetActive"><arg type="b" direction="out"/></method>
+    <method name="GetActiveTime"><arg type="u" direction="out"/></method>
+    <method name="GetSessionIdleTime"><arg type="u" direction="out"/></method>
+    <method name="SetActive"><arg type="b" direction="in"/><arg type="b" direction="out"/></method>
+    <method name="Inhibit">
+      <arg type="s" name="application_name" direction="in"/>
+      <arg type="s" name="reason_for_inhibit" direction="in"/>
+      <arg type="u" direction="out"/>
+    </method>
+    <method name="UnInhibit"><arg type="u" name="cookie" direction="in"/></method>
+    <method name="Throttle">
+      <arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="out"/>
+    </method>
+    <method name="UnThrottle"><arg type="u" direction="in"/></method>
+    <signal name="ActiveChanged"><arg type="b"/></signal>
+  </interface>
+</node>
+"""
+
+holders = {}  # our cookie -> (sender, power cookie)
+next_cookie = 1
+conn = None
+loop = GLib.MainLoop()
+
+
+def power_call(method, params, reply_type):
+    return conn.call_sync(
+        "org.freedesktop.PowerManagement.Inhibit", "/org/freedesktop/PowerManagement/Inhibit",
+        "org.freedesktop.PowerManagement.Inhibit", method, params,
+        GLib.VariantType(reply_type) if reply_type else None,
+        Gio.DBusCallFlags.NONE, 3000, None)
+
+
+def release(cookie):
+    entry = holders.pop(cookie, None)
+    if entry and entry[1] is not None:
+        try:
+            power_call("UnInhibit", GLib.Variant("(u)", (entry[1],)), None)
+        except GLib.Error:
+            pass
+
+
+def on_name_change(_c, _s, _p, _i, _sig, params):
+    name, _old, new = params.unpack()
+    if not new:
+        for cookie in [c for c, (sender, _) in holders.items() if sender == name]:
+            release(cookie)
+
+
+def on_call(_c, sender, _path, _iface, method, params, invocation):
+    global next_cookie
+    if method == "Inhibit":
+        app, reason = params.unpack()
+        power_cookie = None
+        try:
+            power_cookie = power_call("Inhibit", GLib.Variant("(ss)", (app, reason)), "(u)").unpack()[0]
+        except GLib.Error as error:
+            print("Power Devil did not take the inhibition: %s" % error.message, file=sys.stderr)
+        cookie = next_cookie
+        next_cookie += 1
+        holders[cookie] = (sender, power_cookie)
+        invocation.return_value(GLib.Variant("(u)", (cookie,)))
+    elif method == "UnInhibit":
+        cookie = params.unpack()[0]
+        if cookie in holders and holders[cookie][0] == sender:
+            release(cookie)
+        invocation.return_value(None)
+    elif method == "Throttle":
+        invocation.return_value(GLib.Variant("(u)", (0,)))
+    elif method in ("UnThrottle", "SimulateUserActivity"):
+        invocation.return_value(None)
+    elif method == "Lock":
+        subprocess.Popen(["loginctl", "lock-session"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        invocation.return_value(None)
+    elif method == "GetActive":
+        invocation.return_value(GLib.Variant("(b)", (False,)))
+    elif method == "SetActive":
+        invocation.return_value(GLib.Variant("(b)", (False,)))
+    elif method in ("GetActiveTime", "GetSessionIdleTime"):
+        invocation.return_value(GLib.Variant("(u)", (0,)))
+    else:
+        invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+
+
+def on_bus(connection, _name):
+    global conn
+    conn = connection
+    info = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+    for path in PATHS:
+        connection.register_object(path, info, on_call, None, None)
+    connection.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                                "/org/freedesktop/DBus", None, Gio.DBusSignalFlags.NONE, on_name_change)
+
+
+def on_lost(_connection, _name):
+    loop.quit()
+
+
+Gio.bus_own_name(Gio.BusType.SESSION, INTERFACE, Gio.BusNameOwnerFlags.NONE, on_bus, None, on_lost)
+loop.run()

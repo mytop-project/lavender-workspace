@@ -35,6 +35,7 @@ printf '%s  %s\n' "$sha256" "$work/stock.src.rpm" | sha256sum --check
 (cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames)
 cp "$work/srpm/plasma-workspace-$version.tar.xz" "$top/SOURCES/"
 cp "$packaging/lavender-workspace-mytop.patch" "$top/SOURCES/"
+cp "$packaging/lavender-extras/lavender-screensaver-bridge" "$top/SOURCES/"
 # The Fedora spec is the single source of the build dependencies.
 grep -E '^BuildRequires:' "$work/srpm/plasma-workspace.spec" > "$top/SOURCES/fedora-buildrequires.inc"
 # Inline the dependency list so `dnf builddep --spec` needs no rpmbuild directories.
