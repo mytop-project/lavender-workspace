@@ -1,24 +1,24 @@
-name: Fedora Plasma preview RPMs
+name: Fedora Lavender workspace RPMs
 on:
   push:
-    branches: [unstable]
+    branches: [unstable, "review/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: fedora-plasma-preview-${{ github.ref }}
+  group: fedora-lavender-workspace-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  WORKSPACE_PACKAGING_REV: 3bc3dddab6b620cdfc59a47bd1230ca61e8845b8
-  MOBILE_PACKAGING_REV: 2b95d1a93ee9e6891e5803d7ec3c3fca8d70772e
 
 jobs:
   rpm:
-    if: github.ref == 'refs/heads/unstable'
+    if: github.ref == 'refs/heads/unstable' || startsWith(github.ref, 'refs/heads/review/')
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream: ["6.8.3", "6.8.4"]
     container: fedora:45
     timeout-minutes: 120
     steps:
@@ -31,28 +31,18 @@ jobs:
         with:
           persist-credentials: false
           path: workflow
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mytop-project/plasma-workspace
-          ref: ${{ env.WORKSPACE_PACKAGING_REV }}
-          persist-credentials: false
-          path: workspace-packaging
           sparse-checkout: packaging/fedora45
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mytop-project/plasma-mobile
-          ref: ${{ env.MOBILE_PACKAGING_REV }}
-          persist-credentials: false
-          path: mobile-packaging
-          sparse-checkout: packaging/fedora45
-      - name: Build and check the Fedora 45 preview packages
+      - name: Build and check the parallel Lavender workspace packages
         shell: bash
+        env:
+          UPSTREAM_VERSION: ${{ matrix.upstream }}
+          PACKAGING_REV: ${{ github.sha }}
         run: |
-          bash workflow/packaging/fedora45/build-preview-rpms.sh \
-            "$PWD/workspace-packaging" "$PWD/mobile-packaging" "$PWD/repository"
+          bash workflow/packaging/fedora45/build-lavender-rpms.sh \
+            "$PWD/workflow" "$PWD/repository"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          name: lavender-fedora-45-x86_64-workspace-${{ matrix.upstream }}
           path: repository/
           if-no-files-found: error
 
@@ -73,10 +63,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: mytop-fedora-45-x86_64-plasma-preview-unstable
+          name: lavender-fedora-45-x86_64-workspace-6.8.4
           path: site/unstable/45/x86_64
       - name: Install the opt-in repository file
-        run: cp packaging/fedora45/mytop-plasma-preview.repo site/
+        run: |
+          . packaging/fedora45/lavender-repo.conf
+          sed -e "s|@OWNER@|$LAVENDER_WORKSPACE_OWNER|" -e "s|@PAGES_PATH@|$LAVENDER_WORKSPACE_PAGES_PATH|" \
+            packaging/fedora45/lavender-workspace.repo > site/lavender-workspace.repo
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: site

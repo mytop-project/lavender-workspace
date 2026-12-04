@@ -1,0 +1,1 @@
+bus=unix:path=/tmp/dbus-w1DtWUiGUN,guid=8ac0e4f029ad47767d0e4b3a6b11a6f1 sock=wayland-0

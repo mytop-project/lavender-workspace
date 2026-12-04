@@ -1,0 +1,5 @@
+org.kde.kcm_keys: Interface is not valid
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+exit=124

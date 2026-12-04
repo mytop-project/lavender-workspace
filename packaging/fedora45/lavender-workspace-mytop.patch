@@ -1,0 +1,1443 @@
+diff --git a/applets/kicker/CMakeLists.txt b/applets/kicker/CMakeLists.txt
+index b579d7b..0d30b43 100644
+--- a/applets/kicker/CMakeLists.txt
++++ b/applets/kicker/CMakeLists.txt
+@@ -59,6 +59,7 @@ target_link_libraries(kickerplugin PRIVATE
+                       Qt::Core
+                       Qt::Qml
+                       Qt::Quick
++                      Qt::WaylandClient
+                       Plasma::Activities
+                       Plasma::ActivitiesStats
+                       KF6::ConfigCore
+@@ -81,6 +82,7 @@ qt_generate_wayland_protocol_client_sources(kickerplugin
+     PRIVATE_CODE
+     FILES
+         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++        "${CMAKE_CURRENT_SOURCE_DIR}/mytop-shell-lock-v1.xml"
+ )
+ 
+ if (${HAVE_APPSTREAMQT})
+diff --git a/applets/kicker/mytop-shell-lock-v1.xml b/applets/kicker/mytop-shell-lock-v1.xml
+new file mode 100644
+index 0000000..ba492e7
+--- /dev/null
++++ b/applets/kicker/mytop-shell-lock-v1.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="mytop_shell_lock_v1">
++  <interface name="mytop_shell_lock_v1" version="1">
++    <description summary="request a lock from the compositor's private desktop shell">
++      The compositor owns authentication and handles the request with its configured
++      session locker. This interface is available only on the private desktop
++      connection. It provides no access to lock surfaces or unlock operations.
++    </description>
++    <request name="lock">
++      <description summary="lock the native session"/>
++    </request>
++  </interface>
++</protocol>
+diff --git a/applets/kicker/systementry.cpp b/applets/kicker/systementry.cpp
+index 892f4fa..088552a 100644
+--- a/applets/kicker/systementry.cpp
++++ b/applets/kicker/systementry.cpp
+@@ -6,16 +6,54 @@
+ 
+ #include "systementry.h"
+ 
++#include <QCoreApplication>
+ #include <QDBusConnection>
+ #include <QDBusInterface>
+ #include <QDBusPendingCall>
++#include <QtWaylandClient/QWaylandClientExtensionTemplate>
+ 
+ #include <KAuthorized>
+ #include <KConfigGroup>
+ #include <KLocalizedString>
+ #include <KSharedConfig>
++#include <KWindowSystem>
+ #include <sessionmanagement.h>
+ 
++#include "qwayland-mytop-shell-lock-v1.h"
++
++namespace
++{
++
++bool isMytopNativeSession()
++{
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-lavender");
++}
++
++class MytopShellLock : public QWaylandClientExtensionTemplate<MytopShellLock>, public QtWayland::mytop_shell_lock_v1
++{
++    Q_OBJECT
++
++public:
++    MytopShellLock()
++        : QWaylandClientExtensionTemplate(1)
++    {
++        setParent(QCoreApplication::instance());
++        initialize();
++    }
++};
++
++MytopShellLock *mytopShellLock()
++{
++    if (!KWindowSystem::isPlatformWayland()) {
++        return nullptr;
++    }
++    // Use plasmashell's existing Qt Wayland connection, which may carry the private Mytop globals.
++    static auto *const extension = new MytopShellLock;
++    return extension;
++}
++
++}
++
+ int SystemEntry::s_instanceCount = 0;
+ SessionManagement *SystemEntry::s_sessionManagement = nullptr;
+ 
+@@ -84,8 +122,15 @@ void SystemEntry::refresh()
+ 
+     switch (m_action) {
+     case LockSession: {
+-        valid = s_sessionManagement->canLock();
+-        QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh);
++        if (isMytopNativeSession()) {
++            if (auto *extension = mytopShellLock()) {
++                valid = extension->isActive();
++                QObject::connect(extension, &QWaylandClientExtension::activeChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
++            }
++        } else {
++            valid = s_sessionManagement->canLock();
++            QObject::connect(s_sessionManagement, &SessionManagement::canLockChanged, this, &SystemEntry::refresh, Qt::UniqueConnection);
++        }
+         break;
+     }
+     case LogoutSession: {
+@@ -320,7 +365,15 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
+ 
+     switch (m_action) {
+     case LockSession:
+-        s_sessionManagement->lock();
++        if (isMytopNativeSession()) {
++            auto *extension = mytopShellLock();
++            if (!extension || !extension->isActive()) {
++                return false;
++            }
++            extension->lock();
++        } else {
++            s_sessionManagement->lock();
++        }
+         break;
+     case LogoutSession:
+         s_sessionManagement->requestLogout();
+@@ -351,3 +404,5 @@ bool SystemEntry::run(const QString &actionId, const QVariant &argument)
+ }
+ 
+ #include "moc_systementry.cpp"
++
++#include "systementry.moc"
+diff --git a/libkworkspace/sessionmanagement.cpp b/libkworkspace/sessionmanagement.cpp
+index 248147f..81a2b1e 100644
+--- a/libkworkspace/sessionmanagement.cpp
++++ b/libkworkspace/sessionmanagement.cpp
+@@ -12,8 +12,10 @@
+ #include <KConfigGroup>
+ #include <KSharedConfig>
+ 
++#include <QCoreApplication>
+ #include <QDBusPendingCallWatcher>
+ #include <QEventLoopLocker>
++#include <QVariant>
+ 
+ #include <iostream>
+ 
+@@ -25,6 +27,12 @@
+ 
+ using namespace Qt::StringLiterals;
+ 
++static QObject *mytopLogoutAction(bool confirm)
++{
++    const auto *app = QCoreApplication::instance();
++    return app ? app->property(confirm ? "_mytop_session_confirm_logout" : "_mytop_session_logout").value<QObject *>() : nullptr;
++}
++
+ static void lockQuitUntilFinished(QDBusPendingCall pendingCall)
+ {
+     auto watcher = new QDBusPendingCallWatcher(pendingCall);
+@@ -85,12 +93,12 @@ SessionManagement::SessionManagement(QObject *parent)
+ 
+ bool SessionManagement::canShutdown() const
+ {
+-    return canLogout() && SessionBackend::self()->canShutdown();
++    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canShutdown();
+ }
+ 
+ bool SessionManagement::canReboot() const
+ {
+-    return canLogout() && SessionBackend::self()->canReboot();
++    return !mytopLogoutAction(false) && canLogout() && SessionBackend::self()->canReboot();
+ }
+ 
+ bool SessionManagement::canLogout() const
+@@ -148,6 +156,13 @@ void SessionManagement::requestLogoutPrompt()
+         return;
+     }
+ 
++    if (auto *action = mytopLogoutAction(true)) {
++        if (canLogout()) {
++            QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
++        }
++        return;
++    }
++
+     OrgFreedesktopScreenSaverInterface ifaceScreenSaver(QStringLiteral("org.freedesktop.ScreenSaver"),
+                                                         QStringLiteral("/ScreenSaver"),
+                                                         QDBusConnection::sessionBus());
+@@ -220,6 +235,10 @@ void SessionManagement::requestLogout(ConfirmationMode confirmationMode)
+     if (confirmationMode == ConfirmationMode::Default) {
+         confirm = SessionBackend::self()->confirmLogout();
+     }
++    if (auto *action = mytopLogoutAction(confirm)) {
++        QMetaObject::invokeMethod(action, "trigger", Qt::QueuedConnection);
++        return;
++    }
+     if (confirm) {
+         LogoutPromptIface iface;
+         lockQuitUntilFinished(iface.promptLogout());
+diff --git a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
+index 5f4f22f..f6ad7b4 100644
+--- a/libtaskmanager/CMakeLists.txt
++++ b/libtaskmanager/CMakeLists.txt
+@@ -34,12 +34,29 @@ ecm_add_qml_module(taskmanager
+     DEPENDENCIES QtCore
+ )
+ 
+-
++option(MYTOP_EXT_WORKSPACE "Build the Mytop compositor workspace backend" OFF)
++if(MYTOP_EXT_WORKSPACE)
++    find_package(WaylandProtocols 1.42 REQUIRED)
++    set(mytop_workspace_protocol ${WaylandProtocols_DATADIR}/staging/ext-workspace/ext-workspace-v1.xml)
++    target_compile_definitions(taskmanager PRIVATE MYTOP_EXT_WORKSPACE)
++endif()
++set(MYTOP_WLR_PROTOCOLS_DIR "" CACHE PATH "Directory containing wlr-foreign-toplevel-management-unstable-v1.xml")
++if(MYTOP_WLR_PROTOCOLS_DIR)
++    set(mytop_toplevel_protocol "${MYTOP_WLR_PROTOCOLS_DIR}/wlr-foreign-toplevel-management-unstable-v1.xml")
++    if(NOT EXISTS "${mytop_toplevel_protocol}")
++        message(FATAL_ERROR "Mytop task model protocol not found at ${mytop_toplevel_protocol}")
++    endif()
++    target_sources(taskmanager PRIVATE mytopwindowtasksmodel.cpp)
++    target_compile_definitions(taskmanager PRIVATE MYTOP_WLR_TASKS)
++endif()
+ qt6_generate_wayland_protocol_client_sources(taskmanager
+     PRIVATE_CODE
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
+-    FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++    FILES
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
++        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++        ${mytop_workspace_protocol}
++        ${mytop_toplevel_protocol}
+ )
+ 
+ generate_export_header(taskmanager)
+diff --git a/libtaskmanager/mytopwindowtasksmodel.cpp b/libtaskmanager/mytopwindowtasksmodel.cpp
+new file mode 100644
+index 0000000..00154d7
+--- /dev/null
++++ b/libtaskmanager/mytopwindowtasksmodel.cpp
+@@ -0,0 +1,390 @@
++/*
++    SPDX-FileCopyrightText: 2026 Mytop contributors
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "abstractwindowtasksmodel.h"
++#include "tasktools.h"
++#include "virtualdesktopinfo.h"
++
++#include <qwayland-wlr-foreign-toplevel-management-unstable-v1.h>
++
++#include <QDateTime>
++#include <QGuiApplication>
++#include <QScreen>
++#include <QUuid>
++#include <QWaylandClientExtension>
++#include <qpa/qplatformnativeinterface.h>
++
++#include <cstring>
++
++namespace TaskManager
++{
++class MytopToplevel : public QObject, public QtWayland::zwlr_foreign_toplevel_handle_v1
++{
++    Q_OBJECT
++
++public:
++    MytopToplevel(::zwlr_foreign_toplevel_handle_v1 *handle, QObject *parent)
++        : QObject(parent)
++        , zwlr_foreign_toplevel_handle_v1(handle)
++    {
++    }
++
++    ~MytopToplevel() override
++    {
++        if (object()) {
++            destroy();
++        }
++    }
++
++    struct Snapshot {
++        QString title;
++        QString appId;
++        QList<wl_output *> outputs;
++        bool active = false;
++        bool minimized = false;
++        bool maximized = false;
++        bool fullScreen = false;
++
++        bool operator==(const Snapshot &) const = default;
++    };
++
++    const QString id = QUuid::createUuid().toString();
++    Snapshot current;
++    AppData app;
++    QDateTime lastActivated;
++    bool ready = false;
++
++Q_SIGNALS:
++    void changed();
++    void closed();
++
++protected:
++    void zwlr_foreign_toplevel_handle_v1_title(const QString &title) override
++    {
++        m_pending.title = title;
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_app_id(const QString &appId) override
++    {
++        m_pending.appId = appId;
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_output_enter(wl_output *output) override
++    {
++        if (!m_pending.outputs.contains(output)) {
++            m_pending.outputs.append(output);
++        }
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_output_leave(wl_output *output) override
++    {
++        m_pending.outputs.removeAll(output);
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_state(wl_array *states) override
++    {
++        m_pending.active = false;
++        m_pending.minimized = false;
++        m_pending.maximized = false;
++        m_pending.fullScreen = false;
++        const auto *bytes = static_cast<const char *>(states->data);
++        for (size_t i = 0; i < states->size / sizeof(uint32_t); ++i) {
++            uint32_t state;
++            std::memcpy(&state, bytes + i * sizeof(state), sizeof(state));
++            switch (state) {
++            case state_activated:
++                m_pending.active = true;
++                break;
++            case state_minimized:
++                m_pending.minimized = true;
++                break;
++            case state_maximized:
++                m_pending.maximized = true;
++                break;
++            case state_fullscreen:
++                m_pending.fullScreen = true;
++                break;
++            }
++        }
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_done() override
++    {
++        if (ready && m_pending == current) {
++            return;
++        }
++        if (m_pending.appId != current.appId) {
++            app = appDataFromUrl(windowUrlFromMetadata(m_pending.appId, 0, {}));
++        }
++        if (m_pending.active && !current.active) {
++            lastActivated = QDateTime::currentDateTime();
++        }
++        current = m_pending;
++        ready = true;
++        Q_EMIT changed();
++    }
++
++    void zwlr_foreign_toplevel_handle_v1_closed() override
++    {
++        destroy();
++        Q_EMIT closed();
++        deleteLater();
++    }
++
++private:
++    Snapshot m_pending;
++};
++
++class MytopToplevelManager : public QWaylandClientExtensionTemplate<MytopToplevelManager>, public QtWayland::zwlr_foreign_toplevel_manager_v1
++{
++    Q_OBJECT
++
++public:
++    MytopToplevelManager()
++        : QWaylandClientExtensionTemplate(2)
++    {
++        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
++            if (isActive()) {
++                m_manager = object();
++            } else {
++                Q_EMIT cleared();
++                close();
++            }
++        });
++    }
++
++    ~MytopToplevelManager() override
++    {
++        close();
++    }
++
++Q_SIGNALS:
++    void toplevelCreated(MytopToplevel *toplevel);
++    void cleared();
++
++protected:
++    void zwlr_foreign_toplevel_manager_v1_toplevel(::zwlr_foreign_toplevel_handle_v1 *handle) override
++    {
++        Q_EMIT toplevelCreated(new MytopToplevel(handle, this));
++    }
++
++    void zwlr_foreign_toplevel_manager_v1_finished() override
++    {
++        ::zwlr_foreign_toplevel_manager_v1_destroy(object());
++        m_manager = nullptr;
++        Q_EMIT cleared();
++        close();
++    }
++
++private:
++    void close()
++    {
++        const auto toplevels = findChildren<MytopToplevel *>(Qt::FindDirectChildrenOnly);
++        for (auto *toplevel : toplevels) {
++            delete toplevel;
++        }
++        if (m_manager) {
++            stop();
++            ::zwlr_foreign_toplevel_manager_v1_destroy(m_manager);
++            m_manager = nullptr;
++        }
++    }
++
++    ::zwlr_foreign_toplevel_manager_v1 *m_manager = nullptr;
++};
++
++class MytopWindowTasksModel : public AbstractWindowTasksModel
++{
++public:
++    MytopWindowTasksModel()
++    {
++        connect(&m_manager, &MytopToplevelManager::toplevelCreated, this, [this](MytopToplevel *window) {
++            connect(window, &MytopToplevel::changed, this, [this, window] {
++                const auto row = m_windows.indexOf(window);
++                if (row < 0) {
++                    const int next = m_windows.size();
++                    beginInsertRows({}, next, next);
++                    m_windows.append(window);
++                    endInsertRows();
++                } else {
++                    const auto changed = index(row, 0);
++                    Q_EMIT dataChanged(changed, changed);
++                }
++            });
++            connect(window, &MytopToplevel::closed, this, [this, window] {
++                const auto row = m_windows.indexOf(window);
++                if (row >= 0) {
++                    beginRemoveRows({}, row, row);
++                    m_windows.removeAt(row);
++                    endRemoveRows();
++                }
++            });
++        });
++        connect(&m_manager, &MytopToplevelManager::cleared, this, [this] {
++            beginResetModel();
++            m_windows.clear();
++            endResetModel();
++        });
++        connect(&m_workspace, &VirtualDesktopInfo::currentDesktopChanged, this, [this] {
++            if (!m_windows.isEmpty()) {
++                Q_EMIT dataChanged(index(0, 0), index(m_windows.size() - 1, 0), {VirtualDesktops, IsOnAllVirtualDesktops});
++            }
++        });
++        const auto refreshScreens = [this] {
++            if (!m_windows.isEmpty()) {
++                Q_EMIT dataChanged(index(0, 0), index(m_windows.size() - 1, 0), {ScreenGeometry});
++            }
++        };
++        connect(qGuiApp, &QGuiApplication::screenAdded, this, refreshScreens);
++        connect(qGuiApp, &QGuiApplication::screenRemoved, this, refreshScreens);
++    }
++
++    int rowCount(const QModelIndex &parent = {}) const override
++    {
++        return parent.isValid() ? 0 : m_windows.size();
++    }
++
++    QModelIndex index(int row, int column = 0, const QModelIndex &parent = {}) const override
++    {
++        return hasIndex(row, column, parent) ? createIndex(row, column, m_windows.at(row)) : QModelIndex();
++    }
++
++    QVariant data(const QModelIndex &index, int role) const override
++    {
++        const auto *window = windowAt(index);
++        if (!window) {
++            return {};
++        }
++
++        switch (role) {
++        case Qt::DisplayRole:
++            return window->current.title;
++        case Qt::DecorationRole:
++            return window->app.icon;
++        case AppId:
++            return window->app.id.isEmpty() ? window->current.appId : window->app.id;
++        case AppName:
++            return window->app.name.isEmpty() ? window->current.appId : window->app.name;
++        case GenericName:
++            return window->app.genericName;
++        case LauncherUrl:
++        case LauncherUrlWithoutIcon:
++            return window->app.url;
++        case WinIdList:
++            return QVariantList{window->id};
++        case IsWindow:
++        case IsClosable:
++        case IsMaximizable:
++        case IsMinimizable:
++            return true;
++        case IsActive:
++            return window->current.active;
++        case IsMaximized:
++            return window->current.maximized;
++        case IsMinimized:
++        case IsHidden:
++            return window->current.minimized;
++        case IsFullScreen:
++            return window->current.fullScreen;
++        case VirtualDesktops: {
++            const auto currentWorkspace = m_workspace.currentDesktop();
++            return currentWorkspace.isValid() ? QVariantList{currentWorkspace} : QVariantList{};
++        }
++        case IsOnAllVirtualDesktops:
++            // Mytop advertises only the current workspace. Keep the list usable
++            // without the workspace adapter, when there is no pager model.
++            return !m_workspace.currentDesktop().isValid();
++        case LastActivated:
++            return window->lastActivated;
++        case ScreenGeometry:
++            return screenGeometryFor(*window);
++        default:
++            return AbstractWindowTasksModel::data(index, role);
++        }
++    }
++
++    void requestActivate(const QModelIndex &index) override
++    {
++        auto *window = windowAt(index);
++        if (window) {
++            auto *application = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
++            if (application) {
++                if (auto *seat = application->seat()) {
++                    window->activate(seat);
++                }
++            }
++        }
++    }
++
++    void requestToggleMinimized(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            if (window->current.minimized) {
++                window->unset_minimized();
++            } else {
++                window->set_minimized();
++            }
++        }
++    }
++
++    void requestToggleMaximized(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            if (window->current.maximized) {
++                window->unset_maximized();
++            } else {
++                window->set_maximized();
++            }
++        }
++    }
++
++    void requestClose(const QModelIndex &index) override
++    {
++        if (auto *window = windowAt(index)) {
++            window->close();
++        }
++    }
++
++private:
++    static QRect screenGeometryFor(const MytopToplevel &window)
++    {
++        auto *native = QGuiApplication::platformNativeInterface();
++        if (!native) {
++            return {};
++        }
++        const auto screens = QGuiApplication::screens();
++        // Plasma's role holds one screen. Keep using the earliest matching
++        // output while a floating window spans more than one display.
++        for (auto *output : window.current.outputs) {
++            for (auto *screen : screens) {
++                if (native->nativeResourceForScreen("output", screen) == output) {
++                    return screen->geometry();
++                }
++            }
++        }
++        return {};
++    }
++
++    MytopToplevel *windowAt(const QModelIndex &index) const
++    {
++        if (!index.isValid() || index.model() != this || index.column() != 0 || index.row() >= m_windows.size()) {
++            return nullptr;
++        }
++        auto *window = m_windows.at(index.row());
++        return index.internalPointer() == window && window->object() ? window : nullptr;
++    }
++
++    QList<MytopToplevel *> m_windows;
++    VirtualDesktopInfo m_workspace;
++    MytopToplevelManager m_manager;
++};
++
++Q_DECL_HIDDEN AbstractTasksModel *createMytopWindowTasksModel()
++{
++    return new MytopWindowTasksModel;
++}
++}
++
++#include "mytopwindowtasksmodel.moc"
+diff --git a/libtaskmanager/virtualdesktopinfo.cpp b/libtaskmanager/virtualdesktopinfo.cpp
+index adc5dc3..ace6640 100644
+--- a/libtaskmanager/virtualdesktopinfo.cpp
++++ b/libtaskmanager/virtualdesktopinfo.cpp
+@@ -12,6 +12,9 @@
+ #include <KX11Extras>
+ 
+ #include <qwayland-org-kde-plasma-virtual-desktop.h>
++#if defined(MYTOP_EXT_WORKSPACE)
++#include <qwayland-ext-workspace-v1.h>
++#endif
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
+@@ -37,7 +40,7 @@ class Q_DECL_HIDDEN VirtualDesktopInfo::Private : public QObject
+     Q_OBJECT
+ 
+ public:
+-    Private();
++    explicit Private(bool watchKWin = true);
+     virtual ~Private() = default;
+ 
+     uint refCount = 1;
+@@ -73,8 +76,11 @@ protected Q_SLOTS:
+     void navigationWrappingAroundChanged(bool newVal);
+ };
+ 
+-VirtualDesktopInfo::Private::Private()
++VirtualDesktopInfo::Private::Private(bool watchKWin)
+ {
++    if (!watchKWin) {
++        return;
++    }
+     // Connect to navigationWrappingAroundChanged signal
+     const bool connection = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
+                                                                   QStringLiteral("/VirtualDesktopManager"),
+@@ -464,13 +470,265 @@ void VirtualDesktopInfo::WaylandPrivate::requestRemoveDesktop(quint32 position)
+     virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
+ }
+ 
++#if defined(MYTOP_EXT_WORKSPACE)
++class MytopWorkspace : public QtWayland::ext_workspace_handle_v1
++{
++public:
++    using ext_workspace_handle_v1::ext_workspace_handle_v1;
++
++    ~MytopWorkspace() override
++    {
++        destroy();
++    }
++
++    QString id;
++    QString name;
++    bool active = false;
++    bool activatable = false;
++    bool removed = false;
++
++protected:
++    void ext_workspace_handle_v1_id(const QString &value) override
++    {
++        id = value;
++    }
++    void ext_workspace_handle_v1_name(const QString &value) override
++    {
++        name = value;
++    }
++    void ext_workspace_handle_v1_state(uint32_t value) override
++    {
++        active = value & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE;
++    }
++    void ext_workspace_handle_v1_capabilities(uint32_t value) override
++    {
++        activatable = value & EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE;
++    }
++    void ext_workspace_handle_v1_removed() override
++    {
++        removed = true;
++    }
++};
++
++class MytopWorkspaceGroup : public QtWayland::ext_workspace_group_handle_v1
++{
++public:
++    using ext_workspace_group_handle_v1::ext_workspace_group_handle_v1;
++
++    ~MytopWorkspaceGroup() override
++    {
++        destroy();
++    }
++};
++
++class MytopWorkspaceManager : public QWaylandClientExtensionTemplate<MytopWorkspaceManager>, public QtWayland::ext_workspace_manager_v1
++{
++    Q_OBJECT
++
++public:
++    MytopWorkspaceManager()
++        : QWaylandClientExtensionTemplate(1)
++    {
++        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
++            if (isActive()) {
++                m_manager = object();
++            } else {
++                close();
++                Q_EMIT changed();
++            }
++        });
++    }
++
++    ~MytopWorkspaceManager() override
++    {
++        close();
++    }
++
++    std::vector<std::unique_ptr<MytopWorkspace>> workspaces;
++
++    void requestActivate(const QString &id)
++    {
++        if (!m_manager) {
++            return;
++        }
++        const auto workspace = std::ranges::find_if(workspaces, [&id](const auto &workspace) {
++            return !workspace->removed && workspace->activatable && workspace->id == id;
++        });
++        if (workspace != workspaces.end()) {
++            (*workspace)->activate();
++            commit();
++        }
++    }
++
++Q_SIGNALS:
++    void changed();
++
++protected:
++    void ext_workspace_manager_v1_workspace_group(::ext_workspace_group_handle_v1 *group) override
++    {
++        m_groups.push_back(std::make_unique<MytopWorkspaceGroup>(group));
++    }
++    void ext_workspace_manager_v1_workspace(::ext_workspace_handle_v1 *workspace) override
++    {
++        workspaces.push_back(std::make_unique<MytopWorkspace>(workspace));
++    }
++    void ext_workspace_manager_v1_done() override
++    {
++        std::erase_if(workspaces, [](const auto &workspace) {
++            return workspace->removed;
++        });
++        Q_EMIT changed();
++    }
++    void ext_workspace_manager_v1_finished() override
++    {
++        // A finished event destroys the server object. Release only its local proxy.
++        ext_workspace_manager_v1_destroy(object());
++        m_manager = nullptr;
++        workspaces.clear();
++        m_groups.clear();
++        Q_EMIT changed();
++    }
++
++private:
++    void close()
++    {
++        workspaces.clear();
++        m_groups.clear();
++        if (m_manager) {
++            stop();
++            ext_workspace_manager_v1_destroy(m_manager);
++            m_manager = nullptr;
++        }
++    }
++
++    std::vector<std::unique_ptr<MytopWorkspaceGroup>> m_groups;
++    ::ext_workspace_manager_v1 *m_manager = nullptr;
++};
++
++class Q_DECL_HIDDEN VirtualDesktopInfo::MytopWaylandPrivate : public VirtualDesktopInfo::Private
++{
++public:
++    MytopWaylandPrivate()
++        : Private(false)
++    {
++        init();
++    }
++
++    void init() override
++    {
++        connect(&m_manager, &MytopWorkspaceManager::changed, this, [this] {
++            QVariantList ids;
++            QStringList names;
++            QVariant current;
++            // Mytop advertises a single group with its fixed workspaces in desktop order.
++            for (const auto &workspace : m_manager.workspaces) {
++                if (workspace->id.isEmpty()) {
++                    continue;
++                }
++                ids.append(workspace->id);
++                names.append(workspace->name);
++                if (workspace->active) {
++                    current = workspace->id;
++                }
++            }
++
++            const bool layoutChanged = m_ids.isEmpty() != ids.isEmpty();
++            const bool countChanged = m_ids.size() != ids.size();
++            const bool idsChanged = m_ids != ids;
++            const bool namesChanged = m_names != names;
++            const bool currentChanged = m_current != current;
++            m_ids = std::move(ids);
++            m_names = std::move(names);
++            m_current = std::move(current);
++
++            if (countChanged) {
++                Q_EMIT numberOfDesktopsChanged();
++            }
++            if (idsChanged) {
++                Q_EMIT desktopIdsChanged();
++                Q_EMIT desktopPositionsChanged();
++            }
++            if (namesChanged) {
++                Q_EMIT desktopNamesChanged();
++            }
++            if (currentChanged) {
++                Q_EMIT currentDesktopChanged();
++            }
++            if (layoutChanged) {
++                Q_EMIT desktopLayoutRowsChanged();
++            }
++        });
++    }
++
++    QVariant currentDesktop() const override
++    {
++        return m_current;
++    }
++    int numberOfDesktops() const override
++    {
++        return m_ids.size();
++    }
++    QVariantList desktopIds() const override
++    {
++        return m_ids;
++    }
++    QStringList desktopNames() const override
++    {
++        return m_names;
++    }
++    quint32 position(const QVariant &desktop) const override
++    {
++        const auto index = m_ids.indexOf(desktop.toString());
++        return index < 0 ? 0 : index;
++    }
++    int desktopLayoutRows() const override
++    {
++        return m_ids.isEmpty() ? 0 : 1;
++    }
++    void requestActivate(const QVariant &desktop) override
++    {
++        m_manager.requestActivate(desktop.toString());
++    }
++    // Plasma 6.8.4 asks for the current desktop and activation per screen. Mytop advertises one
++    // workspace group, so every screen shows the same desktop.
++    QVariant currentDesktopByScreenName(const QString &) const
++    {
++        return m_current;
++    }
++    void requestActivateOnScreen(const QVariant &desktop, const QString &)
++    {
++        m_manager.requestActivate(desktop.toString());
++    }
++    // Mytop's fixed workspace group supports activation only.
++    void requestCreateDesktop(quint32) override
++    {
++    }
++    void requestRemoveDesktop(quint32) override
++    {
++    }
++
++private:
++    MytopWorkspaceManager m_manager;
++    QVariantList m_ids;
++    QStringList m_names;
++    QVariant m_current;
++};
++#endif
++
+ VirtualDesktopInfo::Private *VirtualDesktopInfo::d = nullptr;
+ 
+ VirtualDesktopInfo::VirtualDesktopInfo(QObject *parent)
+     : QObject(parent)
+ {
+     if (!d) {
+-        d = new VirtualDesktopInfo::WaylandPrivate;
++#if defined(MYTOP_EXT_WORKSPACE)
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_LAVENDER_EXT_WORKSPACE") == 1) {
++            d = new VirtualDesktopInfo::MytopWaylandPrivate;
++        } else
++#endif
++        {
++            d = new VirtualDesktopInfo::WaylandPrivate;
++        }
+     } else {
+         ++d->refCount;
+     }
+diff --git a/libtaskmanager/virtualdesktopinfo.h b/libtaskmanager/virtualdesktopinfo.h
+index 2f7720d..7cd558b 100644
+--- a/libtaskmanager/virtualdesktopinfo.h
++++ b/libtaskmanager/virtualdesktopinfo.h
+@@ -161,6 +161,7 @@ private:
+     class Private;
+     class XWindowPrivate;
+     class WaylandPrivate;
++    class MytopWaylandPrivate;
+     static Private *d;
+ };
+ 
+diff --git a/libtaskmanager/windowtasksmodel.cpp b/libtaskmanager/windowtasksmodel.cpp
+index 4fcdd37..5faed31 100644
+--- a/libtaskmanager/windowtasksmodel.cpp
++++ b/libtaskmanager/windowtasksmodel.cpp
+@@ -14,6 +14,10 @@
+ 
+ namespace TaskManager
+ {
++#if defined(MYTOP_WLR_TASKS)
++Q_DECL_HIDDEN AbstractTasksModel *createMytopWindowTasksModel();
++#endif
++
+ class Q_DECL_HIDDEN WindowTasksModel::Private
+ {
+ public:
+@@ -50,7 +54,14 @@ WindowTasksModel::Private::~Private()
+ void WindowTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
+-        sourceTasksModel = new WaylandTasksModel();
++#if defined(MYTOP_WLR_TASKS)
++        if (KWindowSystem::isPlatformWayland() && qEnvironmentVariableIntValue("MYTOP_LAVENDER_WLR_TASKS") == 1) {
++            sourceTasksModel = createMytopWindowTasksModel();
++        } else
++#endif
++        {
++            sourceTasksModel = new WaylandTasksModel();
++        }
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff --git a/shell/CMakeLists.txt b/shell/CMakeLists.txt
+index 05393e8..d02163c 100644
+--- a/shell/CMakeLists.txt
++++ b/shell/CMakeLists.txt
+@@ -155,6 +155,11 @@ endif()
+ configure_file(org.kde.plasmashell.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.plasmashell.desktop @ONLY)
+ 
+ install(TARGETS plasmashell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
++if(MYTOP_EXT_WORKSPACE AND MYTOP_WLR_PROTOCOLS_DIR)
++    set(mytop_adapters_marker "${CMAKE_CURRENT_BINARY_DIR}/lavender-adapters-v1")
++    file(GENERATE OUTPUT "${mytop_adapters_marker}" CONTENT "lavender-adapters-v1\n")
++    install(FILES "${mytop_adapters_marker}" DESTINATION "${KDE_INSTALL_BINDIR}")
++endif()
+ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kde.plasmashell.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kde.plasmashell.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
+ install( FILES dbus/org.kde.PlasmaShell.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR} )
+diff --git a/shell/main.cpp b/shell/main.cpp
+index d756dab..bb90f2e 100644
+--- a/shell/main.cpp
++++ b/shell/main.cpp
+@@ -14,6 +14,7 @@
+ #include "userfeedback.h"
+ #endif
+ 
++#include <QAction>
+ #include <QApplication>
+ #include <QCommandLineParser>
+ #include <QDBusConnection>
+@@ -23,12 +24,17 @@
+ #include <QDir>
++#include <QIcon>
+ #include <QLoggingCategory>
+ #include <QMessageBox>
++#include <QPointer>
+ #include <QProcess>
++#include <QPushButton>
+ #include <QQmlDebuggingEnabler>
+ #include <QQuickWindow>
+ #include <QSurfaceFormat>
++#include <QVariant>
+ 
+ #include <KAboutData>
++#include <KConfig>
+ #include <KCrash>
+ #include <KDBusService>
+ #include <KLocalizedString>
+@@ -103,6 +108,12 @@ int main(int argc, char *argv[])
+     // The gains are minimal, disable until it's fixed.
+     QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
+ 
++    const bool mytopSession = qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
++    const bool mytopMobile = mytopSession && qEnvironmentVariable("MYTOP_LAVENDER_SHELL_PLUGIN") == QLatin1String("org.kde.plasma.mobileshell");
++    if (mytopSession) {
++        KConfig::setMainConfigName(mytopMobile ? QStringLiteral("mytop-lilac-plasmashellrc") : QStringLiteral("mytop-env-plasmashellrc"));
++    }
++
+     QApplication app(argc, argv);
+ 
+     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
+@@ -119,6 +129,31 @@ int main(int argc, char *argv[])
+ 
+     KLocalizedString::setApplicationDomain(QByteArrayLiteral("plasmashell"));
+ 
++    // In this session Mytop supervises plasmashell and ends the desktop when it exits.
++    // Only the shell process registers these actions, even when other apps inherit its environment.
++    QAction quitMytopSession;
++    QAction confirmMytopLogout;
++    QPointer<QMessageBox> mytopLogoutPrompt;
++    if (mytopSession) {
++        app.setProperty("_mytop_session_logout", QVariant::fromValue<QObject *>(&quitMytopSession));
++        app.setProperty("_mytop_session_confirm_logout", QVariant::fromValue<QObject *>(&confirmMytopLogout));
++        QObject::connect(&quitMytopSession, &QAction::triggered, &app, &QCoreApplication::quit);
++        QObject::connect(&confirmMytopLogout, &QAction::triggered, &app, [&app, &mytopLogoutPrompt] {
++            if (mytopLogoutPrompt) {
++                mytopLogoutPrompt->raise();
++                mytopLogoutPrompt->activateWindow();
++                return;
++            }
++            auto *prompt = new QMessageBox(QMessageBox::Question, i18n("Log Out"), i18n("End this Mytop desktop session?"), QMessageBox::Cancel);
++            prompt->setAttribute(Qt::WA_DeleteOnClose);
++            auto *logout = prompt->addButton(i18n("Log Out"), QMessageBox::AcceptRole);
++            prompt->setDefaultButton(QMessageBox::Cancel);
++            QObject::connect(logout, &QPushButton::clicked, &app, &QCoreApplication::quit);
++            mytopLogoutPrompt = prompt;
++            prompt->show();
++        });
++    }
++
+     // The executable's path is added to the library/plugin paths.
+     // This does not make much sense for plasmashell.
+     app.removeLibraryPath(QCoreApplication::applicationDirPath());
+@@ -187,7 +222,7 @@ int main(int argc, char *argv[])
+         // Tells libnotificationmanager that we're the only true application that may own notification and job progress services
+         qApp->setProperty("_plasma_dbus_master", true);
+ 
+-        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app]() {
++        QObject::connect(&corona, &ShellCorona::glInitializationFailed, &app, [&app, mytopSession]() {
+             // scene graphs errors come from a thread
+             // even though we process them in the main thread, app.exit could still process these events
+             static bool s_multipleInvokations = false;
+@@ -199,7 +234,11 @@ int main(int argc, char *argv[])
+             qCritical("Open GL context could not be created");
+             auto configGroup = KSharedConfig::openConfig()->group(QStringLiteral("QtQuickRendererSettings"));
+             if (configGroup.readEntry("SceneGraphBackend") != QLatin1String("software")) {
+-                configGroup.writeEntry("SceneGraphBackend", "software", KConfigBase::Global | KConfigBase::Persistent);
++                auto writeFlags = KConfigBase::WriteConfigFlags(KConfigBase::Persistent);
++                if (!mytopSession) {
++                    writeFlags |= KConfigBase::Global;
++                }
++                configGroup.writeEntry("SceneGraphBackend", "software", writeFlags);
+                 configGroup.sync();
+                 QProcess::startDetached(QStringLiteral("plasmashell"), app.arguments());
+             } else {
+diff --git a/shell/shellcontainmentconfig.cpp b/shell/shellcontainmentconfig.cpp
+index 5bc79a9..d1e657c 100644
+--- a/shell/shellcontainmentconfig.cpp
++++ b/shell/shellcontainmentconfig.cpp
+@@ -434,7 +434,7 @@ QString ShellContainmentModel::containmentPreview(Plasma::Containment *containme
+     m_corona->grabContainmentPreview(containment);
+ 
+     // If not found, try to understand the configured wallpaper for the containment, assuming is using the Image plugin
+-    KSharedConfig::Ptr conf = KSharedConfig::openConfig(QLatin1String("plasma-") + m_corona->shell() + QLatin1String("-appletsrc"), KConfig::SimpleConfig);
++    KSharedConfig::Ptr conf = KSharedConfig::openConfig(m_corona->layoutConfigFileName(), KConfig::SimpleConfig);
+     KConfigGroup containmentsGroup(conf, u"Containments"_s);
+     KConfigGroup config = containmentsGroup.group(QString::number(containment->id()));
+     auto wallpaperPlugin = config.readEntry("wallpaperplugin");
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+index 5d60c5f..7d08473 100644
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -82,6 +82,11 @@ using namespace Qt::StringLiterals;
+ 
+ static const int s_configSyncDelay = 10000; // 10 seconds
+ 
++static bool inMytopSession()
++{
++    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
++}
++
+ Q_DECLARE_METATYPE(QColor)
+ 
+ QDBusArgument &operator<<(QDBusArgument &argument, const QColor &color)
+@@ -681,7 +686,7 @@ void ShellCorona::loadLookAndFeelDefaultLayout(const QString &packageName)
+         return;
+     }
+ 
+-    KSharedConfig::Ptr conf = KSharedConfig::openConfig(QLatin1String("plasma-") + m_shell + QLatin1String("-appletsrc"), KConfig::SimpleConfig);
++    KSharedConfig::Ptr conf = KSharedConfig::openConfig(layoutConfigFileName(), KConfig::SimpleConfig);
+ 
+     m_lookAndFeelPackage.setPath(packageName);
+ 
+@@ -788,10 +793,18 @@ void ShellCorona::load()
+         return;
+     }
+ 
++    if (inMytopSession() && m_shell == u"org.kde.plasma.desktop"_s) {
++        // A Wayland session can start before Qt has received a usable output.
++        if (m_screenPool->screenOrder().isEmpty()) {
++            connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::load, Qt::UniqueConnection);
++            return;
++        }
++    }
++    disconnect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::load);
+     disconnect(m_activityController, &KActivities::Controller::serviceStatusChanged, this, &ShellCorona::load);
+ 
+     // TODO: a kconf_update script is needed
+-    QString configFileName(u"plasma-" + m_shell + u"-appletsrc");
++    const QString configFileName = layoutConfigFileName();
+ 
+     // Make sure all containments have screen numbers starting from 0 and are sequential
+     sanitizeScreenLayout(configFileName);
+@@ -1009,6 +1022,12 @@ void ShellCorona::destroyDesktopsAndPanels()
+     m_waitingPanels.clear();
+ }
+ 
++QString ShellCorona::layoutConfigFileName() const
++{
++    const QString prefix = inMytopSession() ? u"mytop-"_s : u"plasma-"_s;
++    return prefix + m_shell + u"-appletsrc";
++}
++
+ KSharedConfig::Ptr ShellCorona::applicationConfig()
+ {
+     return KSharedConfig::openConfig();
+@@ -1075,8 +1094,11 @@ void ShellCorona::slotCyclePanelFocus()
+ void ShellCorona::loadDefaultLayout()
+ {
+ #if USE_SCRIPTING
+-    // pre-startup scripts
+-    QString script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-prelayout.js"));
++    const bool mytopDesktop = inMytopSession() && shell() == u"org.kde.plasma.desktop"_s && m_testModeLayout.isEmpty();
++    QString script;
++    if (!mytopDesktop) {
++        script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-prelayout.js"));
++    }
+     if (!script.isEmpty()) {
+         QFile file(script);
+         if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+@@ -1105,18 +1127,48 @@ void ShellCorona::loadDefaultLayout()
+         addOutput(screen);
+     }
+ 
+-    script = m_testModeLayout;
++    QString code;
++    if (mytopDesktop) {
++        script = u"mytop-desktop-layout"_s;
++        // ScreenPool lists the primary output first.
++        code = uR"(
++            for (let screen = 0; screen < screenCount; ++screen) {
++                const panel = new Panel;
++                panel.screen = screen;
++                panel.location = "bottom";
++                panel.floating = false;
++                panel.hiding = "none";
++                panel.lengthMode = "fill";
++                if (screen === 0) {
++                    panel.addWidget("org.kde.plasma.kickoff");
++                }
++                const tasks = panel.addWidget("org.kde.plasma.taskmanager");
++                if (tasks) {
++                    tasks.currentConfigGroup = ["General"];
++                    tasks.writeConfig("showOnlyCurrentScreen", true);
++                }
++                if (screen === 0) {
++                    panel.addWidget("org.kde.plasma.systemtray");
++                    panel.addWidget("org.kde.plasma.digitalclock");
++                }
++            }
++        )"_s;
++    } else {
++        script = m_testModeLayout;
++        if (script.isEmpty()) {
++            script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-layout.js"));
++        }
++        if (script.isEmpty()) {
++            script = kPackage().filePath("defaultlayout");
++        }
+ 
+-    if (script.isEmpty()) {
+-        script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-layout.js"));
+-    }
+-    if (script.isEmpty()) {
+-        script = kPackage().filePath("defaultlayout");
++        QFile file(script);
++        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
++            code = QString::fromLocal8Bit(file.readAll());
++        }
+     }
+ 
+-    QFile file(script);
+-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+-        QString code = QString::fromLocal8Bit(file.readAll());
++    if (!code.isNull()) {
+         qCDebug(PLASMASHELL) << "evaluating startup script:" << script;
+ 
+         // We need to know which activities are here in order for
+@@ -2930,6 +2982,13 @@ void ShellCorona::updateStruts()
+ 
+ void ShellCorona::activateLauncherMenu()
+ {
++    if (qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender")) {
++        auto *focusedWindow = qGuiApp->focusWindow();
++        auto *screen = focusedWindow ? focusedWindow->screen() : m_screenPool->primaryScreen();
++        activateLauncherMenu(screen ? screen->name() : QString());
++        return;
++    }
++
+     auto message = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
+     auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message));
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+@@ -2987,6 +3046,9 @@ void ShellCorona::activateLauncherMenu(const QString &screenName)
+ 
+ QString ShellCorona::defaultShell()
+ {
++    if (inMytopSession()) {
++        return qEnvironmentVariable("PLASMA_DEFAULT_SHELL", u"org.kde.plasma.desktop"_s);
++    }
+     KSharedConfig::Ptr startupConf = KSharedConfig::openConfig(QStringLiteral("plasmashellrc"));
+     KConfigGroup startupConfGroup(startupConf, u"Shell"_s);
+     const QString defaultValue = qEnvironmentVariable("PLASMA_DEFAULT_SHELL", u"org.kde.plasma.desktop"_s);
+diff --git a/shell/shellcorona.h b/shell/shellcorona.h
+index fe6cef5..e1e70eb 100644
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -69,6 +69,7 @@ public:
+      * Where to save global configuration that doesn't have anything to do with the scene (e.g. views)
+      */
+     KSharedConfig::Ptr applicationConfig();
++    QString layoutConfigFileName() const;
+ 
+     uint numScreens() const override;
+     Q_INVOKABLE QRect screenGeometry(uint id) const override;
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -852,6 +852,7 @@
+             addOutput(screen);
+         }
+     }
++    extendMytopPanelLayout();
+     connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::handleScreenOrderChanged, Qt::UniqueConnection);
+     connect(m_screenPool, &ScreenPool::screenRemoved, this, &ShellCorona::handleScreenRemoved, Qt::UniqueConnection);
+ 
+@@ -1091,6 +1092,41 @@
+     }
+ }
+ 
++#if USE_SCRIPTING
++static QString mytopPanelLayout(int firstScreen)
++{
++    return uR"(
++        for (let screen = %1; screen < screenCount; ++screen) {
++            if (panels().some(panel => panel.screen === screen)) {
++                continue;
++            }
++            const panel = new Panel;
++            panel.screen = screen;
++            panel.location = "bottom";
++            panel.floating = false;
++            panel.hiding = "none";
++            panel.lengthMode = "fill";
++            if (screen === 0) {
++                const launcher = panel.addWidget("org.kde.plasma.kickoff");
++                if (launcher) {
++                    launcher.currentConfigGroup = ["General"];
++                    launcher.writeConfig("icon", "mytop-preview");
++                }
++            }
++            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
++            if (tasks) {
++                tasks.currentConfigGroup = ["General"];
++                tasks.writeConfig("showOnlyCurrentScreen", true);
++            }
++            if (screen === 0) {
++                panel.addWidget("org.kde.plasma.systemtray");
++                panel.addWidget("org.kde.plasma.digitalclock");
++            }
++        }
++    )"_s.arg(firstScreen);
++}
++#endif
++
+ void ShellCorona::loadDefaultLayout()
+ {
+ #if USE_SCRIPTING
+@@ -1131,28 +1167,16 @@
+     if (mytopDesktop) {
+         script = u"mytop-desktop-layout"_s;
+         // ScreenPool lists the primary output first.
+-        code = uR"(
+-            for (let screen = 0; screen < screenCount; ++screen) {
+-                const panel = new Panel;
+-                panel.screen = screen;
+-                panel.location = "bottom";
+-                panel.floating = false;
+-                panel.hiding = "none";
+-                panel.lengthMode = "fill";
+-                if (screen === 0) {
+-                    panel.addWidget("org.kde.plasma.kickoff");
+-                }
+-                const tasks = panel.addWidget("org.kde.plasma.taskmanager");
+-                if (tasks) {
+-                    tasks.currentConfigGroup = ["General"];
+-                    tasks.writeConfig("showOnlyCurrentScreen", true);
+-                }
+-                if (screen === 0) {
+-                    panel.addWidget("org.kde.plasma.systemtray");
+-                    panel.addWidget("org.kde.plasma.digitalclock");
+-                }
+-            }
+-        )"_s;
++        code = mytopPanelLayout(0);
++        if (QFile::exists(u"/usr/share/mytop-session/lavender-wallpaper.svg"_s)) {
++            code += uR"(
++                for (const desktop of desktops()) {
++                    desktop.wallpaperPlugin = "org.kde.image";
++                    desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
++                    desktop.writeConfig("Image", "file:///usr/share/mytop-session/lavender-wallpaper.svg");
++                }
++            )"_s;
++        }
+     } else {
+         script = m_testModeLayout;
+         if (script.isEmpty()) {
+@@ -1189,12 +1213,40 @@
+         });
+         if (!scriptEngine.evaluateScript(code, script)) {
+             qCWarning(PLASMASHELL) << "failed to initialize layout properly:" << script;
++        } else if (mytopDesktop) {
++            KConfigGroup(config(), u"MytopPanelLayout"_s).writeEntry("InitializedScreens", int(screens.size()));
++            requestConfigSync();
+         }
+     }
+ #endif
+     Q_EMIT startupCompleted();
+ }
+ 
++void ShellCorona::extendMytopPanelLayout()
++{
++#if USE_SCRIPTING
++    if (!inMytopSession() || shell() != u"org.kde.plasma.desktop"_s || config()->isImmutable()) {
++        return;
++    }
++    KConfigGroup group(config(), u"MytopPanelLayout"_s);
++    const int initialized = group.readEntry("InitializedScreens", -1);
++    const int connected = int(m_screenPool->screenOrder().size());
++    // Only extend layouts that Mytop initialized. A reconnect or a deliberate
++    // panel removal must not regenerate an existing screen's default panel.
++    if (initialized < 0 || connected <= initialized) {
++        return;
++    }
++
++    WorkspaceScripting::ScriptEngine scriptEngine(this);
++    if (scriptEngine.evaluateScript(mytopPanelLayout(initialized), u"mytop-new-display-panels"_s)) {
++        group.writeEntry("InitializedScreens", connected);
++        requestConfigSync();
++    } else {
++        qCWarning(PLASMASHELL) << "Failed to create Mytop panels for newly available displays";
++    }
++#endif
++}
++
+ void ShellCorona::processUpdateScripts()
+ {
+ #if USE_SCRIPTING
+@@ -1501,6 +1553,7 @@
+     }
+ 
+     m_screenReorderInProgress = false;
++    extendMytopPanelLayout();
+     Q_EMIT screenOrderChanged(screens);
+ 
+     Q_ASSERT(m_desktopViewForScreen.count() == screens.count());
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -252,6 +252,7 @@
+      * Loads the default (system wide) layout for this user
+      **/
+     void loadDefaultLayout() override;
++    void extendMytopPanelLayout();
+ 
+     /**
+      * Execute any update script
+--- a/shell/main.cpp
++++ b/shell/main.cpp
+@@ -163,2 +163,11 @@
++    if (mytopSession) {
++        aboutData.setDisplayName(mytopMobile ? i18n("Lilac") : i18n("Lavender"));
++        aboutData.setShortDescription(i18n("Part of Onii Rainbow by Onii Mediaworks. Based on KDE Plasma."));
++        if (!mytopMobile) {
++            const QIcon logo = QIcon::fromTheme(QStringLiteral("mytop-preview"));
++            app.setWindowIcon(logo);
++            aboutData.setProgramLogo(QVariant::fromValue(logo.pixmap(64, 64)));
++        }
++    }
+     KAboutData::setApplicationData(aboutData);
+     KCrash::initialize();

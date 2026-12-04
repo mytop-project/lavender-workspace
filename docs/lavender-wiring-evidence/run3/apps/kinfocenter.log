@@ -1,0 +1,11 @@
+GPU count mismatch (from vulkan). Missing vulkan drivers or no hardware support? 1 2
+pci id for fd 4: 10de:2489, driver (null)
+pci id for fd 5: 10de:2489, driver (null)
+pci id for fd 4: 10de:2489, driver (null)
+pci id for fd 5: 10de:2489, driver (null)
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+kf.auth: Action "org.kde.kinfocenter.dmidecode.systeminformation" has no parentWindow, assuming QQuickWidgetOffscreenWindow(0x56064cb19740, name="QQuickWidgetOffscreenWindow")
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+exit=124

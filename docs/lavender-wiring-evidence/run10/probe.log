@@ -1,0 +1,17 @@
+--- start power (nested opt-in) via repo autostart
+1
+--- screensaver bridge (D-Bus activated)
+active: (False,)
+has inhibit before: False
+cookie: 1 has inhibit while held: False
+has inhibit after UnInhibit: False
+held again: False
+--- after the client exited without UnInhibit:
+has inhibit: False
+--- clipboard (klipper) with foot as selection owner
+s ""
+s "lavender-clip-test"
+as 1 "lavender-clip-test"
+--- kcmshell6 list kwin items (still listed?)
+11
+--- foot text-input

@@ -1,7 +1,0 @@
-[mytop-plasma-preview-unstable]
-name=Mytop Plasma Preview Unstable for Fedora
-baseurl=https://mytop-project.github.io/plasma-workspace/unstable/$releasever/$basearch/
-enabled=0
-gpgcheck=0
-repo_gpgcheck=0
-skip_if_unavailable=0

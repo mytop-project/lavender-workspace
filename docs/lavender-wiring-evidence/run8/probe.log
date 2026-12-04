@@ -1,0 +1,11 @@
+XDG_CONFIG_DIRS=/usr/lib/lavender/etc/xdg:/tmp/lavproto2/etc/xdg:/etc/xdg
+--- waitforname / welcome (this run)
+--- repo autostart script
+Lavender autostart: gmenudbusmenuproxy.desktop
+Lavender autostart: kaccess.desktop
+Lavender autostart: org.kde.kdeconnect.daemon.desktop
+Lavender autostart: powerdevil.desktop
+Lavender autostart: xembedsniproxy.desktop
+org.freedesktop.PowerManagement org.freedesktop.PowerManagement.Inhibit org.kde.Solid.PowerManagement org.kde.Solid.PowerManagement.PolicyAgent org.kde.kaccess org.kde.kappmenu 
+--- default skip (nested, no power env)
+0

@@ -1,0 +1,34 @@
+#!/bin/sh
+# Prototype: XDG autostart for a Lavender session. Lavender has no systemd
+# user units (plasma-workspace.target), so nothing else starts the KDE
+# background helpers that stock Plasma starts through them.
+# Skipped on purpose: the shell itself, the polkit agent (Carabiner starts it
+# on direct logins), PAM/wallet bootstrap and session restore (ksmserver-only).
+skip=" org.kde.plasmashell.desktop polkit-kde-authentication-agent-1.desktop pam_kwallet_init.desktop org.kde.plasma-fallback-session-restore.desktop at-spi-dbus-bus.desktop xdg-user-dirs.desktop geoclue-demo-agent.desktop "
+[ "${MYTOP_LAVENDER_NESTED:-}" = 1 ] && [ "${LAVENDER_AUTOSTART_POWER:-}" != 1 ] && skip="$skip powerdevil.desktop "
+seen=" "
+oldifs=$IFS
+dirs="${XDG_CONFIG_HOME:-$HOME/.config}"
+IFS=:; for d in ${XDG_CONFIG_DIRS:-/etc/xdg}; do dirs="$dirs:$d"; done; IFS=$oldifs
+IFS=:; for d in $dirs; do
+  IFS=$oldifs
+  for f in "$d"/autostart/*.desktop; do
+    [ -f "$f" ] || continue
+    id=$(basename "$f")
+    case "$seen" in *" $id "*) continue ;; esac
+    seen="$seen$id "
+    case "$skip" in *" $id "*) continue ;; esac
+    grep -qE '^Hidden=true' "$f" && continue
+    only=$(sed -n 's/^OnlyShowIn=//p' "$f" | head -1); not=$(sed -n 's/^NotShowIn=//p' "$f" | head -1)
+    match() { IFS=:; for a in $XDG_CURRENT_DESKTOP; do IFS=';'; for b in $1; do [ "$a" = "$b" ] && { IFS=$oldifs; return 0; }; done; done; IFS=$oldifs; return 1; }
+    [ -n "$only" ] && ! match "$only" && continue
+    [ -n "$not" ] && match "$not" && continue
+    try=$(sed -n 's/^TryExec=//p' "$f" | head -1); [ -n "$try" ] && ! command -v "$try" >/dev/null 2>&1 && continue
+    exe=$(sed -n 's/^Exec=//p' "$f" | head -1 | sed -E 's/ %[a-zA-Z]//g')
+    [ -n "$exe" ] || continue
+    echo "autostart: $id -> $exe"
+    ( setsid sh -c "$exe" </dev/null >/dev/null 2>&1 & )
+  done
+  IFS=:
+done
+IFS=$oldifs

@@ -1,0 +1,9 @@
+org.kde.libkwindevices: Error getting device list from KWin "The name org.kde.KWin was not provided by any .service files"
+org.kde.libkwindevices: Error getting device list from KWin "The name org.kde.KWin was not provided by any .service files"
+org.kde.libkwindevices: Error getting device list from KWin "The name org.kde.KWin was not provided by any .service files"
+org.kde.libkbolt: Failed to connect to Bolt manager DBus interface: 
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+exit=124

@@ -1,0 +1,3 @@
+On Wayland, Spectacle requires KDE Plasma's KWin compositor, which does not seem to be available. Use Spectacle on KDE Plasma, or use a different screenshot tool.
+kf.notifications: Failed to play sound with canberra: No such driver
+exit=124

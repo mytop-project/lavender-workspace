@@ -1,0 +1,12 @@
+qrc:/kcm/kcm_pulseaudio/main.qml:317:5: QML OverlaySheet: Binding loop detected for property "implicitHeight":
+qrc:/qt/qml/org/kde/kirigami/templates/OverlaySheet.qml:144:5
+qrc:/kcm/kcm_pulseaudio/main.qml:512:5: QML OverlaySheet: Binding loop detected for property "implicitHeight":
+qrc:/qt/qml/org/kde/kirigami/templates/OverlaySheet.qml:144:5
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+MESA-EGL: warning: failed to get driver name for fd -1
+qrc:/kcm/kcm_pulseaudio/main.qml:317:5: QML OverlaySheet: Binding loop detected for property "implicitHeight":
+qrc:/qt/qml/org/kde/kirigami/templates/OverlaySheet.qml:144:5
+qrc:/kcm/kcm_pulseaudio/main.qml:512:5: QML OverlaySheet: Binding loop detected for property "implicitHeight":
+qrc:/qt/qml/org/kde/kirigami/templates/OverlaySheet.qml:144:5
+exit=124

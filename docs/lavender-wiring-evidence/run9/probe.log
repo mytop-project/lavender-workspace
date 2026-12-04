@@ -1,0 +1,52 @@
+--- versions
+lavender-session-0.1-20.1.unstable.fc45.x86_64
+mytop-compositor-0.1-20.1.unstable.fc45.x86_64
+lavender-shell-6.8.3-1.lavender.2.1.fc45.x86_64
+kscreen-6.8.4-1.fc45.x86_64
+libkscreen-6.8.3-1.fc45.x86_64
+--- names
+UP   org.kde.plasmashell
+NONE org.kde.kglobalaccel
+NONE org.kde.KWin
+NONE org.freedesktop.ScreenSaver
+NONE org.kde.screensaver
+NONE org.kde.Solid.PowerManagement
+act  org.kde.krunner
+UP   org.kde.StatusNotifierWatcher
+UP   org.freedesktop.Notifications
+UP   org.freedesktop.portal.Desktop
+UP   org.kde.kded6
+UP   org.kde.kdeconnect
+UP   org.freedesktop.secrets
+NONE org.kde.polkit-kde-authentication-agent-1
+act  org.kde.KSplash
+UP   org.kde.klipper
+NONE org.kde.osdService
+NONE org.kde.kscreen
+act  org.kde.LogoutPrompt
+act  org.kde.Shutdown
+NONE org.kde.keyboard
+NONE org.kde.kcminit
+NONE org.kde.ksmserver
+NONE org.freedesktop.login1
+NONE org.kde.KWin.TabletModeManager
+--- globals
+wl_shm v2;wl_seat v9;ext_idle_notifier_v1 v2;zwp_idle_inhibit_manager_v1 v1;zwp_relative_pointer_manager_v1 v1;xdg_wm_base v6;xdg_activation_v1 v1;wp_cursor_shape_manager_v1 v1;zxdg_decoration_manager_v1 v1;zwlr_layer_shell_v1 v5;zxdg_exporter_v2 v1;zxdg_importer_v2 v1;wl_compositor v5;wl_subcompositor v1;wp_viewporter v1;wp_fractional_scale_manager_v1 v1;wl_data_device_manager v3;zwp_primary_selection_device_manager_v1 v1;zxdg_output_manager_v1 v3;kde_output_order_v1 v1;zwp_pointer_constraints_v1 v1;zwp_text_input_manager_v3 v1;wl_output v4;
+--- who owns kglobalaccel / KWin / ScreenSaver
+
+
+
+--- kglobalaccel components
+Call failed: The name org.kde.kglobalaccel was not provided by any .service files
+--- tablet mode
+Failed to introspect object /org/kde/KWin of service org.kde.KWin: The name org.kde.KWin was not provided by any .service files
+Failed to get property tabletModeAvailable on interface org.kde.KWin.TabletModeManager: The name org.kde.KWin was not provided by any .service files
+--- processes in this run
+1475364 /usr/bin/dbus-run-session -- sh -c printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/lavrun/9/b
+1475424 mytop-compositor --locker /usr/share/mytop-session/mytop-lavender-lock --terminal /usr/bin
+1475442 /usr/lib/lavender/bin/plasmashell -platform wayland --no-respawn --shell-plugin org.kde.pl
+--- kscreen-doctor
+--- portal interfaces
+ProxyResolver Location Notification Account Inhibit NetworkMonitor Print Settings GameMode MemoryMonitor OpenURI Realtime DynamicLauncher Usb Wallpaper Camera Secret PowerProfileMonitor Clipboard Email Trash Background FileChooser 
+--- leaks in HOME
+.gtkrc-2.0 .local .var 

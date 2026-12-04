@@ -1,0 +1,143 @@
+--- named services
+UP   org.kde.plasmashell
+UP   org.kde.StatusNotifierWatcher
+NONE org.kde.kglobalaccel
+NONE org.kde.KWin
+NONE org.freedesktop.ScreenSaver
+NONE org.kde.screensaver
+act  org.kde.krunner (activatable only)
+NONE org.kde.osdService
+NONE org.kde.Solid.PowerManagement
+NONE org.freedesktop.PowerManagement
+NONE org.kde.KScreen
+NONE org.kde.kscreen
+UP   org.freedesktop.Notifications
+UP   org.kde.kded6
+UP   org.freedesktop.portal.Desktop
+UP   org.kde.ActivityManager
+act  org.kde.kwalletd6 (activatable only)
+UP   org.freedesktop.secrets
+UP   org.kde.kdeconnect
+NONE org.kde.polkit-kde-authentication-agent-1
+NONE org.kde.keyboard
+act  org.kde.Shutdown (activatable only)
+act  org.kde.LogoutPrompt (activatable only)
+act  org.kde.KSplash (activatable only)
+NONE org.kde.StatusNotifierHost-1
+NONE org.kde.plasma.dataengine.notifications
+UP   org.kde.JobViewServer
+NONE org.kde.kcmshell_kscreen
+act  org.kde.NightTime (activatable only)
+act  org.kde.ksystemstats1 (activatable only)
+NONE org.kde.krdpserver
+UP   org.kde.klipper
+NONE org.kde.baloo
+act  org.freedesktop.FileManager1 (activatable only)
+NONE org.kde.plasma.browser_integration
+NONE org.kde.discover.notifier
+--- all acquired names
+ca.desrt.dconf com.canonical.Unity org.a11y.Bus org.bluez.obex org.freedesktop.background.Monitor org.freedesktop.DBus org.freedesktop.impl.portal.desktop.gtk org.freedesktop.impl.portal.desktop.kde org.freedesktop.impl.portal.desktop.kwallet org.freedesktop.impl.portal.desktop.plasmanotify org.freedesktop.impl.portal.PermissionStore org.freedesktop.Notifications org.freedesktop.portal.Desktop org.freedesktop.portal.Documents org.freedesktop.secrets org.gtk.Settings org.kde.ActivityManager org.kde.GtkConfig org.kde.JobViewServer org.kde.kappmenu org.kde.kdeconnect org.kde.kdeconnect.daemon org.kde.kded6 org.kde.klipper org.kde.ksecretd org.kde.kuiserver org.kde.plasma.browser.integration org.kde.plasmanetworkmanagement org.kde.plasmashell org.kde.plasmashell.accentColor org.kde.plasma-welcome org.kde.runners.activities org.kde.secretservicecompat org.kde.StatusNotifierHost-1934060 org.kde.StatusNotifierWatcher 
+--- kded modules
+as 33 "statusnotifierwatcher" "donationmessage" "plasmavault" "inotify" "kwrited" "browserintegrationreminder" "gtkconfig" "kded_bolt" "plasma_accentcolor_service" "mprisservice" "audioshortcutsservice" "oom_notifier" "bluedevil" "lookandfeelautoswitcher" "desktopnotifier" "ktimezoned" "smbwatcher" "wpad_detector" "remotenotifier" "devicenotifications" "baloosearchmodule" "networkmanagement" "browserintegrationflatpakintegrator" "appmenu" "printmanager" "plasma_session_shortcuts" "smart" "kameleon" "kded_accounts" "kded_plasma_welcome" "freespacenotifier" "screenreader" "trashdirnotify"
+--- tray items
+as 0
+--- notifications: Notify via busctl
+u 1
+ssss "Plasma" "KDE" "6.8.3" "1.2"
+--- kglobalaccel
+Call failed: The name org.kde.kglobalaccel was not provided by any .service files
+--- krunner call
+--- launcher menu call
+--- logout prompt / shutdown
+NAME                                TYPE      SIGNATURE RESULT/VALUE FLAGS
+org.freedesktop.DBus.Introspectable interface -         -            -
+.Introspect                         method    -         s            -
+org.freedesktop.DBus.Peer           interface -         -            -
+.GetMachineId                       method    -         s            -
+--- autostart candidates (OnlyShowIn matches KDE or unrestricted, no NotShowIn KDE)
+at-spi-dbus-bus.desktop only=[GNOME;Unity;] not=[]  exec=/usr/libexec/at-spi-bus-launcher --launch-immediately
+geoclue-demo-agent.desktop only=[] not=[GNOME;]  exec=/usr/libexec/geoclue-2.0/demos/agent
+gmenudbusmenuproxy.desktop only=[KDE;] not=[]  exec=gmenudbusmenuproxy
+kaccess.desktop only=[KDE] not=[]  exec=kaccess
+org.kde.kdeconnect.daemon.desktop only=[] not=[] X-GNOME-Autostart-enabled=true  exec=/usr/bin/kdeconnectd
+org.kde.plasma-fallback-session-restore.desktop only=[KDE;] not=[]  exec=/usr/libexec/plasma-fallback-session-restore
+org.kde.plasmashell.desktop only=[KDE;] not=[]  exec=/usr/bin/plasmashell
+pam_kwallet_init.desktop only=[] not=[]  exec=/usr/libexec/pam_kwallet_init
+polkit-kde-authentication-agent-1.desktop only=[KDE;] not=[]  exec=/usr/libexec/kf6/polkit-kde-authentication-agent-1
+powerdevil.desktop only=[KDE;] not=[]  exec=/usr/libexec/org_kde_powerdevil
+xdg-user-dirs.desktop only=[] not=[]  exec=xdg-user-dirs-update
+xembedsniproxy.desktop only=[KDE;] not=[]  exec=xembedsniproxy
+--- apps (12s each, parallel)
+## ark: exit=124
+## dolphin: exit=124
+kf.solid.backends.udisks2: Failed to fetch all devices "org.freedesktop.DBus.Error.ServiceUnknown" "The name org.freedesktop.UDisks2 was not provided by any .service files"
+## gwenview: exit=124
+kf.solid.backends.udisks2: Failed to fetch all devices "org.freedesktop.DBus.Error.ServiceUnknown" "The name org.freedesktop.UDisks2 was not provided by any .service files"
+QPainter::end: Painter not active, aborted
+## kate: exit=0
+## kcalc: exit=124
+## kcmshell6_kcm_bluetooth: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_colors: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_keys: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_kscreen: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_mouse: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+org.kde.libkwindevices: Error getting device list from KWin "The name org.kde.KWin was not provided by any .service files"
+## kcmshell6_kcm_networkmanagement: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_notifications: exit=124
+Couldn't start kglobalaccel from org.kde.kglobalaccel.service: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.kde.kglobalaccel was not provided by any .service files")
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kcmshell6_kcm_powerdevilprofilesconfig: exit=124
+Failed to query platform profile choices "The name org.kde.Solid.PowerManagement was not provided by any .service files"
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+org.kde.powerdevil: KAuth action "org.kde.powerdevil.chargethresholdhelper.getconservationmode" failed: ""
+org.kde.powerdevil: KAuth action "org.kde.powerdevil.chargethresholdhelper.getthreshold" failed: ""
+virtual QStringList Solid::Backends::UPower::UPowerManager::allDevices()  error:  QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.UPower was not provided by any .service files")
+## kcmshell6_kcm_pulseaudio: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kdeconnect-app: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+## kinfocenter: exit=124
+GPU count mismatch (from vulkan). Missing vulkan drivers or no hardware support? 1 2
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+## konsole: exit=124
+## kwalletmanager5: exit=124
+## okular: exit=124
+## plasma-discover: exit=124
+Fwupd Error 4 Failed to obtain auth
+Invalidated backend, deactivating "kwineffect.knsrc"
+Invalidated backend, deactivating "kwinscripts.knsrc"
+Invalidated backend, deactivating "kwinswitcher.knsrc"
+invalid kns backend! "/usr/share/knsrcfiles/kwineffect.knsrc" because: "Skipping Plasma categories outside of Plasma."
+invalid kns backend! "/usr/share/knsrcfiles/kwinscripts.knsrc" because: "Skipping Plasma categories outside of Plasma."
+## plasma-systemmonitor: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+qml: Implementation matching https://systemd.io/DESKTOP_ENVIRONMENTS/ was not found. ApplicationsView will not be available
+## plasma-welcome: exit=0
+## spectacle: exit=124
+kf.notifications: Failed to play sound with canberra: No such driver
+On Wayland, Spectacle requires KDE Plasma's KWin compositor, which does not seem to be available. Use Spectacle on KDE Plasma, or use a different screenshot tool.
+## systemsettings: exit=124
+MESA-EGL: warning: failed to get driver name for fd -1
+MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+org.kde.libkbolt: Failed to connect to Bolt manager DBus interface: 
+org.kde.libkwindevices: Error getting device list from KWin "The name org.kde.KWin was not provided by any .service files"
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
