@@ -4,9 +4,9 @@
 set -euo pipefail
 
 if [[ ${GITHUB_ACTIONS:-} != true ]] ||
-    [[ ${GITHUB_REF:-} != refs/heads/unstable && ${GITHUB_REF:-} != refs/heads/review/* ]] ||
+    [[ ${GITHUB_REF:-} != refs/heads/unstable && ${GITHUB_REF:-} != refs/heads/develop && ${GITHUB_REF:-} != refs/heads/review/* ]] ||
     [[ $(rpm -E '%fedora') != 45 || $(uname -m) != x86_64 ]]; then
-    printf '%s\n' 'Lavender workspace builds run only on Unstable or a review branch in the Fedora 45 x86_64 workflow.' >&2
+    printf '%s\n' 'Lavender workspace builds run only on Unstable, develop or a review branch in the Fedora 45 x86_64 workflow.' >&2
     exit 1
 fi
 
