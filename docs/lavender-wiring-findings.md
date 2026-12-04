@@ -88,9 +88,16 @@ Build under test: `mytop-compositor`/`lavender-session` 0.1-20.1, `lavender-shel
 | C4 DPMS | Not re-tested | n/a |
 | C5 screen saver | Bridge written (`packaging/fedora45/lavender-extras`, subpackage `lavender-screensaver-bridge`). It activates on demand (also requested by the KDE portal backend), returns cookies and forwards to Power Devil. Whether Power Devil then holds the inhibition could not be confirmed: in the test bed Power Devil reports no inhibition even for a direct caller. `org.kde.screensaver` and idle auto-lock remain open | runs 10, 11 |
 | C6 text input | Fixed for applications: `zwp_text_input_manager_v3` v1 on the public socket | run 9 |
-| C7 clipboard | Klipper set/get works. Observing another client's selection could not be tested (no `wl-copy` in the test bed) | run 10 |
+| C7 clipboard | Klipper set/get works. With a foreign client holding the selection (run 12), Klipper did not pick it up: data-control is not working end to end here (the client owning the selection was not independently confirmed) | runs 10, 12 |
 | C8, C9, C10 | Still open (no `org_kde_plasma_shell`, screencast, presentation-time, tablet, shortcuts-inhibit, security-context globals) | run 9 |
 | C11 | Unchanged | run 9 |
 
 ### Blocked on shell-side work (not started)
 Every item whose compositor half now exists on the private connection needs a consumer inside plasmashell, which is the only holder of that connection: hosting `KGlobalAccelD` with a platform plugin for `mytop_global_shortcuts_v1`; a `org.kde.KWin.TabletModeManager` and virtual-keyboard facade from `mytop_form_factor_v1` and `mytop_virtual_keyboard_v1`; a libkscreen backend for the output-management protocol; and the clipboard check. These are C++ patches to the shell, built only by the RPM workflow, and need a rebuilt workspace to test. Session-script items are left as notes while the session files move to `lavender-session`: decide S2, run the autostart helper's list through review, extend teardown (S5).
+
+### Known gaps reported for the 0.1-20.1 build, as tested
+1. No `org.kde.KGlobalAccel` / `org.kde.KWin` bus names: **still fails** (run 9).
+2. plasma-keyboard (installed, 6.8.3): typing not testable without rendered output; text-input v3 itself is served. **Not verified.**
+3. data-control: **still fails** end to end (run 12, see C7).
+4. Tablet switch only after first event: not testable in the nested run (no tablet-mode switch).
+5. No real Plasma/KWin consumer: confirmed, nothing in the packaged shell binds the new private protocols.

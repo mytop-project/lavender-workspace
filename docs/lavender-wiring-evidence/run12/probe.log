@@ -1,0 +1,10 @@
+--- plasma-keyboard installed?
+plasma-keyboard-6.8.3-1.fc45.x86_64
+plasma-keyboard
+--- klipper before
+s ""
+--- klipper after a foreign client owns the selection
+s ""
+s ""
+--- clip client log
+--- tablet/form factor consumers
