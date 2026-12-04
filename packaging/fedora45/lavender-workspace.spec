@@ -143,6 +143,11 @@ printf '[D-BUS Service]\nName=org.freedesktop.ScreenSaver\nExec=%s/libexec/laven
     '%{lavender_prefix}' > "$lav/share/dbus-1/services/org.freedesktop.ScreenSaver.service"
 # Where the session script points XDG_CONFIG_DIRS for Lavender-only defaults.
 install -d "$lav/etc/xdg" "$lav/share"
+# Hide the settings pages that only talk to KWin (Lavender has no KWin).
+printf '[KDE Control Module Restrictions]\n' > "$lav/etc/xdg/kdeglobals"
+for m in kcm_kwin_effects kcm_kwin_scripts kcm_kwin_virtualdesktops kcm_kwindecoration kcm_kwinoptions kcm_kwinrules kcm_kwinscreenedges kcm_kwinsupportinfo kcm_kwintabbox kcm_kwintouchscreen kcm_kwinxwayland kcm_nightlight kcm_virtualkeyboard; do
+    printf '%s=false\n' "$m" >> "$lav/etc/xdg/kdeglobals"
+done
 
 # File lists: directories are listed with %%dir so nothing is left unowned.
 emit() { # emit PATH-UNDER-PREFIX...
@@ -161,7 +166,7 @@ list() { # list NAME PATH...  (writes %{_builddir}/files-NAME.list)
     name=$1; shift
     { echo "%dir %{lavender_prefix}"; emit "$@"; } | sort -u > %{_builddir}/files-$name.list
 }
-list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/org/kde/plasma/shell
+list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/org/kde/plasma/shell etc/xdg/kdeglobals
 echo "%dir %{lavender_prefix}/etc" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/etc/xdg" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/share" >> %{_builddir}/files-shell.list
