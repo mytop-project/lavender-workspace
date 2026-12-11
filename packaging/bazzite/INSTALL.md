@@ -45,7 +45,8 @@ Both sets come from GitHub Actions artifacts for now, and both are unsigned.
   (`mytop-compositor`), the shared session launcher (`mytop-session-common`)
   and the Lavender login entry and launchers (`lavender-session`). Artifact
   `mytop-fedora-45-x86_64-unstable` from a "Fedora Unstable packages" run on
-  `develop` or `unstable`. The published Mytop Unstable repository
+  `develop` or `unstable`. Carabiner builds `lavender-session` only in its
+  Fedora 45 job, so a Fedora 44 artifact won't have it. The published Mytop Unstable repository
   (`packaging/mytop-unstable.repo`) was last built on Dec 1, before
   `lavender-session` was added, so it can't supply it until Carabiner's
   develop is promoted to unstable.
