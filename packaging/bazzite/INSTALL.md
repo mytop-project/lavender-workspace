@@ -35,36 +35,50 @@ the layer goes on top of an update you haven't booted.
 
 ## 2. Get the packages
 
-Two sources, both unsigned for now (`gpgcheck=0`):
+Both sets come from GitHub Actions artifacts for now, and both are unsigned.
 
 - **Lavender workspace** (this repo): the shell, task manager, kicker and
-  screen saver bridge. Download the Actions artifact
-  `lavender-fedora-45-x86_64-workspace-<version>` from the newest green
-  "Fedora Lavender workspace RPMs" run, with `<version>` from step 1:
-
-  ```
-  mkdir -p ~/lavender-rpms && cd ~/lavender-rpms
-  gh run download <run-id> -R mytop-project/lavender-workspace \
-    -n lavender-fedora-45-x86_64-workspace-<version>
-  ```
-
-  Or download the zip from the run's page in a browser and unpack it into
-  `~/lavender-rpms`. Use the `.rpm` files, not the `.src.rpm`.
-
+  screen saver bridge. Artifact `lavender-fedora-45-x86_64-workspace-<version>`
+  from the newest green "Fedora Lavender workspace RPMs" run, with `<version>`
+  from step 1.
 - **Carabiner** (`mytop-project/carabiner`): the compositor
-  (`mytop-compositor`) and the session entry, environment and launchers
-  (`lavender-session`). They come from the Mytop Unstable repository, which
-  Carabiner's `packaging/mytop-unstable.repo` describes. Copy that file to
-  `/etc/yum.repos.d/mytop-unstable.repo` and change `enabled=0` to
-  `enabled=1`, because rpm-ostree only reads enabled repositories.
+  (`mytop-compositor`), the shared session launcher (`mytop-session-common`)
+  and the Lavender login entry and launchers (`lavender-session`). Artifact
+  `mytop-fedora-45-x86_64-unstable` from a "Fedora Unstable packages" run on
+  `develop` or `unstable`. The published Mytop Unstable repository
+  (`packaging/mytop-unstable.repo`) was last built on Dec 1, before
+  `lavender-session` was added, so it can't supply it until Carabiner's
+  develop is promoted to unstable.
+
+```
+mkdir -p ~/lavender-rpms/all ~/lavender-rpms/use && cd ~/lavender-rpms/all
+gh run download <workspace-run-id> -R mytop-project/lavender-workspace \
+  -n lavender-fedora-45-x86_64-workspace-<version>
+gh run download <carabiner-run-id> -R mytop-project/carabiner \
+  -n mytop-fedora-45-x86_64-unstable
+```
+
+Or download both zips from the run pages in a browser and unpack them into
+`~/lavender-rpms/all`. Then copy only these into `~/lavender-rpms/use`
+(binary `.rpm` files, not `.src.rpm`):
+
+- `lavender-workspace`, `lavender-shell`, `lavender-libkworkspace`,
+  `lavender-libtaskmanager`, `lavender-kicker-plugin`,
+  `lavender-screensaver-bridge`
+- `mytop-compositor`, `mytop-session-common`, `lavender-session`
+
+The other Carabiner packages (the LXQt session, container tools, OBS capture
+draft) aren't needed for Lavender.
 
 ## 3. Layer them
 
-One transaction, so it either all goes in or nothing does:
+One transaction, so it either all goes in or nothing does. rpm-ostree takes
+the remaining dependencies (foot, swaylock, wlroots and so on) from the Fedora
+repositories Bazzite already has:
 
 ```
-cd ~/lavender-rpms
-rpm-ostree install ./lavender-*.rpm mytop-compositor lavender-session
+cd ~/lavender-rpms/use
+rpm-ostree install ./*.rpm
 ```
 
 rpm-ostree prints the packages it adds. If it asks for anything that would
@@ -97,7 +111,7 @@ Any of these returns to the system as it was before step 3:
 - `rpm-ostree rollback`, then `systemctl reboot`: boots the deployment from
   before the layer.
 - Pick the previous deployment in the boot menu.
-- `rpm-ostree uninstall mytop-compositor lavender-session lavender-workspace lavender-shell lavender-libkworkspace lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge`,
+- `rpm-ostree uninstall mytop-compositor mytop-session-common lavender-session lavender-workspace lavender-shell lavender-libkworkspace lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge`,
   then restart.
 
 ## 6. When Bazzite updates
