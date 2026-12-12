@@ -33,6 +33,10 @@ Lavender's packages are built for **Fedora 45** with Plasma **6.8.3** or
 If `rpm-ostree status` shows a pending deployment, restart into it first, or
 the layer goes on top of an update you haven't booted.
 
+`install-lavender.sh` beside this file runs steps 1 to 3: it stops unless the
+machine is Fedora 45 with Plasma 6.8.4, adds the repository, layers the
+packages, and asks before restarting. Run it from a host terminal.
+
 ## 2. Add the test repository
 
 A temporary repository on this repository's GitHub Pages carries all nine
