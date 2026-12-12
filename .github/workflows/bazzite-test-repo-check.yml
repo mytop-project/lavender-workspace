@@ -1,0 +1,40 @@
+name: Check the temporary Bazzite test repository
+# Reads the published repository from outside and asks dnf in a Fedora 45
+# container whether every Lavender package installs against stock Fedora 45.
+on:
+  push:
+    branches: [pages/bazzite-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    strategy:
+      fail-fast: false
+      matrix:
+        plasma: ["6.8.3", "6.8.4"]
+    steps:
+      - name: Fetch the repository file and resolve the install
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://mytop-project.github.io/lavender-workspace
+          curl -fsSL "$base/lavender-bazzite-${{ matrix.plasma }}.repo" -o /etc/yum.repos.d/lavender-bazzite-test.repo
+          cat /etc/yum.repos.d/lavender-bazzite-test.repo
+          dnf -q repoquery --repo=lavender-bazzite-test --qf '%{name}-%{evr}.%{arch}\n' '*'
+          echo "Stock Fedora 45 Plasma:"
+          dnf -q repoquery --latest-limit=1 --qf '%{name}-%{evr} %{repoid}\n' plasma-workspace plasma-desktop libplasma
+          dnf -q repoquery --qf '%{name}-%{evr} %{repoid}\n' plasma-workspace | sort -u
+          pkgs="lavender-workspace lavender-shell lavender-libkworkspace lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge mytop-compositor mytop-session-common lavender-session"
+          v=${{ matrix.plasma }}
+          if dnf -y install --setopt=install_weak_deps=False "plasma-workspace-$v" "plasma-desktop-$v" "libplasma-$v" $pkgs \
+              > install.log 2>&1; then
+            echo "Installs cleanly with Plasma $v"; tail -5 install.log
+          else
+            echo "::warning::Plasma $v install did not resolve against current Fedora 45 repositories"; tail -40 install.log
+          fi
+          rpm -q $pkgs plasma-workspace || true
