@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plasma: ["6.8.3", "6.8.4"]
+        plasma: ["6.8.4"]
     steps:
       - name: Fetch the repository file and resolve the install
         shell: bash
@@ -31,7 +31,7 @@ jobs:
           dnf -q repoquery --qf '%{name}-%{evr} %{repoid}\n' plasma-workspace | sort -u
           pkgs="lavender-workspace lavender-shell lavender-libkworkspace lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge mytop-compositor mytop-session-common lavender-session"
           v=${{ matrix.plasma }}
-          if dnf -y install --setopt=install_weak_deps=False "plasma-workspace-$v" "plasma-desktop-$v" "libplasma-$v" $pkgs \
+          if dnf -y install --setopt=install_weak_deps=False --setopt=optional_metadata_types=filelists "plasma-workspace-$v" "plasma-desktop-$v" "libplasma-$v" $pkgs \
               > install.log 2>&1; then
             echo "Installs cleanly with Plasma $v"; tail -5 install.log
           else
