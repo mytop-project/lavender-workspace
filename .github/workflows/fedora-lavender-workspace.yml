@@ -40,6 +40,30 @@ jobs:
         run: |
           bash workflow/packaging/fedora45/build-lavender-rpms.sh \
             "$PWD/workflow" "$PWD/repository"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/carabiner
+          ref: develop
+          persist-credentials: false
+          path: lockstep
+          sparse-checkout: packaging/lavender-lockstep.env
+      - name: Check the packages against the Lavender lockstep Qt series
+        shell: bash
+        run: |
+          set -euo pipefail
+          . lockstep/packaging/lavender-lockstep.env
+          # Every Lavender package must need the same Qt minor, so the builds stay in lockstep.
+          dnf -y install rpm >/dev/null 2>&1 || true
+          bad=0
+          for rpm in repository/*.rpm; do
+            for tag in $(rpm -qp --requires "$rpm" | grep -oE 'Qt_6\.[0-9]+' | sort -u); do
+              if [ "$tag" != "Qt_$LAVENDER_QT_SERIES" ]; then
+                printf 'Lockstep drift: %s needs %s, lockstep Qt is %s (packaging/lavender-lockstep.env in carabiner)\n' "$rpm" "$tag" "$LAVENDER_QT_SERIES" >&2
+                bad=1
+              fi
+            done
+          done
+          test $bad = 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lavender-fedora-45-x86_64-workspace-${{ matrix.upstream }}
