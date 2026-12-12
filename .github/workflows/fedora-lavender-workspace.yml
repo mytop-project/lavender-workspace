@@ -27,6 +27,14 @@ jobs:
           dnf -y install git gcc gcc-c++ make redhat-rpm-config rpm-build \
             createrepo_c curl cpio patch tar gzip xz findutils diffutils \
             'dnf5-command(builddep)'
+      - name: Take Qt from Fedora's release repository, not updates
+        run: |
+          # Lavender must build against the Qt that stock Plasma on the target ships (the lockstep
+          # series). Qt from updates moves to the next minor and the packages stop loading there.
+          mkdir -p /etc/dnf/repos.override.d
+          printf '[updates]\nexcludepkgs=qt6-*\n' > /etc/dnf/repos.override.d/lavender-qt.repo
+          dnf5 -y --setopt=optional_metadata_types=filelists makecache >/dev/null 2>&1 || true
+          dnf5 repoquery --available --latest-limit=1 qt6-qtbase-devel
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
