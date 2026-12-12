@@ -27,14 +27,15 @@ jobs:
           dnf -y install git gcc gcc-c++ make redhat-rpm-config rpm-build \
             createrepo_c curl cpio patch tar gzip xz findutils diffutils \
             'dnf5-command(builddep)'
-      - name: Take Qt from Fedora's release repository, not updates
+      - name: Build against Fedora's release repository only (no updates)
         run: |
-          # Lavender must build against the Qt that stock Plasma on the target ships (the lockstep
-          # series). Qt from updates moves to the next minor and the packages stop loading there.
+          # Lavender is built against the oldest Qt and KDE Frameworks it supports and runs on the
+          # newer ones. Qt from updates moves to the next minor (6.12 against stock Plasma's 6.11),
+          # and a package built against it does not load there. The lockstep Qt series is checked
+          # after the build.
           mkdir -p /etc/dnf/repos.override.d
-          printf '[updates]\nexcludepkgs=qt6-*\n' > /etc/dnf/repos.override.d/lavender-qt.repo
-          dnf5 -y --setopt=optional_metadata_types=filelists makecache >/dev/null 2>&1 || true
-          dnf5 repoquery --available --latest-limit=1 qt6-qtbase-devel
+          printf '[updates]\nenabled=0\n' > /etc/dnf/repos.override.d/lavender-release-only.repo
+          dnf5 repolist --enabled
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
