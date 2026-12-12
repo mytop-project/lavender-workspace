@@ -33,43 +33,36 @@ Lavender's packages are built for **Fedora 45** with Plasma **6.8.3** or
 If `rpm-ostree status` shows a pending deployment, restart into it first, or
 the layer goes on top of an update you haven't booted.
 
-## 2. Get the packages
+## 2. Add the test repository
 
-Both sets come from GitHub Actions artifacts for now, and both are unsigned.
+A temporary repository on this repository's GitHub Pages carries all nine
+packages: the Lavender workspace from run 48872065727 (develop 01cb72a) and
+the Carabiner compositor, session launcher and `lavender-session` from
+Carabiner run 48880598509 (develop c25fc84). It is **unsigned**
+(`gpgcheck=0`), like the project's other test repositories. A clean Fedora 45
+container with Plasma 6.8.4 installed all nine from it on Dec 12 2026.
 
-- **Lavender workspace** (this repo): the shell, task manager, kicker and
-  screen saver bridge. Artifact `lavender-fedora-45-x86_64-workspace-<version>`
-  from the newest green "Fedora Lavender workspace RPMs" run, with `<version>`
-  from step 1.
-- **Carabiner** (`mytop-project/carabiner`): the compositor
-  (`mytop-compositor`), the shared session launcher (`mytop-session-common`)
-  and the Lavender login entry and launchers (`lavender-session`). Artifact
-  `mytop-fedora-45-x86_64-unstable` from a "Fedora Unstable packages" run on
-  `develop` or `unstable`. Carabiner builds `lavender-session` only in its
-  Fedora 45 job, so a Fedora 44 artifact won't have it. The published Mytop Unstable repository
-  (`packaging/mytop-unstable.repo`) was last built on Dec 1, before
-  `lavender-session` was added, so it can't supply it until Carabiner's
-  develop is promoted to unstable.
+Pick the file for the Plasma version from step 1:
 
 ```
-mkdir -p ~/lavender-rpms/all ~/lavender-rpms/use && cd ~/lavender-rpms/all
-gh run download <workspace-run-id> -R mytop-project/lavender-workspace \
-  -n lavender-fedora-45-x86_64-workspace-<version>
-gh run download <carabiner-run-id> -R mytop-project/carabiner \
-  -n mytop-fedora-45-x86_64-unstable
+sudo curl -fsSL -o /etc/yum.repos.d/lavender-bazzite-test.repo \
+  https://mytop-project.github.io/lavender-workspace/lavender-bazzite-6.8.4.repo
 ```
 
-Or download both zips from the run pages in a browser and unpack them into
-`~/lavender-rpms/all`. Then copy only these into `~/lavender-rpms/use`
-(binary `.rpm` files, not `.src.rpm`):
+(For Plasma 6.8.3, use `lavender-bazzite-6.8.3.repo` instead. Stock Fedora 45
+has no 6.8.3 build any more, so that one only fits an image that still holds it.)
 
-- `lavender-workspace`, `lavender-shell`, `lavender-libkworkspace`,
-  `lavender-libtaskmanager`, `lavender-kicker-plugin`,
-  `lavender-screensaver-bridge`
-- `mytop-compositor`, `mytop-session-common`, `lavender-session`
+The file's contents, if you'd rather write it yourself:
 
-The other Carabiner packages (the LXQt session, container tools, OBS capture
-draft) aren't needed for Lavender.
+```
+[lavender-bazzite-test]
+name=Lavender test packages for Bazzite (Plasma 6.8.4, temporary, unsigned)
+baseurl=https://mytop-project.github.io/lavender-workspace/bazzite/plasma-6.8.4/$releasever/$basearch/
+enabled=1
+gpgcheck=0
+repo_gpgcheck=0
+skip_if_unavailable=0
+```
 
 ## 3. Layer them
 
@@ -78,8 +71,9 @@ the remaining dependencies (foot, swaylock, wlroots and so on) from the Fedora
 repositories Bazzite already has:
 
 ```
-cd ~/lavender-rpms/use
-rpm-ostree install ./*.rpm
+rpm-ostree install lavender-workspace lavender-shell lavender-libkworkspace \
+  lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge \
+  mytop-compositor mytop-session-common lavender-session
 ```
 
 rpm-ostree prints the packages it adds. If it asks for anything that would
@@ -93,6 +87,9 @@ the KDE GTK settings module still writes that file in your real home
 cp -a ~/.gtkrc-2.0 ~/.gtkrc-2.0.before-lavender 2>/dev/null
 systemctl reboot
 ```
+
+The packages also stay available as GitHub Actions artifacts from those two
+runs, if the test repository is gone.
 
 ## 4. Log in
 
@@ -114,6 +111,10 @@ Any of these returns to the system as it was before step 3:
 - Pick the previous deployment in the boot menu.
 - `rpm-ostree uninstall mytop-compositor mytop-session-common lavender-session lavender-workspace lavender-shell lavender-libkworkspace lavender-libtaskmanager lavender-kicker-plugin lavender-screensaver-bridge`,
   then restart.
+
+Once Lavender is uninstalled, also remove the test repository, or later
+updates will keep asking it for metadata:
+`sudo rm /etc/yum.repos.d/lavender-bazzite-test.repo`.
 
 ## 6. When Bazzite updates
 
