@@ -11,7 +11,7 @@ replaced stock Plasma. The repository name lives in `lavender-repo.conf` only.
 
 | Package | Files under `/usr/lib/lavender` |
 | --- | --- |
-| `lavender-shell` | `bin/plasmashell`, `bin/lavender-adapters-v1`, QML `com.oniimediaworks.rainbow.shell`, applet `com.oniimediaworks.rainbow.applet.lock_logout` |
+| `lavender-shell` | `bin/plasmashell`, `bin/lavender-adapters-v1`, QML `com.oniimediaworks.rainbow.shell`, applet `com.oniimediaworks.lavender.lock_logout` |
 | `lavender-libkworkspace` | `lib64/librainbow-workspace.so.1*`, QML `com.oniimediaworks.rainbow.workspace` and `com.oniimediaworks.rainbow.sessions` |
 | `lavender-libtaskmanager` | `lib64/librainbow-taskmanager.so.1*`, QML `com.oniimediaworks.rainbow.taskmanager` |
 | `lavender-kicker-plugin` | QML `com.oniimediaworks.rainbow.kicker` |
@@ -25,7 +25,7 @@ code with only a single line changed." The libraries are shared by Lavender and 
 the shared environment name, `com.oniimediaworks.rainbow`.
 
 `lavender-workspace-rainbow-names.patch` (applied after the Mytop patch) gives every forked piece
-its own name: sonames (`librainbow-workspace.so.1`, `librainbow-taskmanager.so.1`), CMake packages
+its own name (Lavender-only pieces, such as applets and the shell package, use `com.oniimediaworks.lavender`): sonames (`librainbow-workspace.so.1`, `librainbow-taskmanager.so.1`), CMake packages
 (`RainbowWorkspace`, `RainbowTaskManager`, targets `Rainbow::Workspace`, `Rainbow::TaskManager`), C++
 names (the `TaskManager` namespace becomes `RainbowTaskManager`; libkworkspace's exported classes get a
 `Rainbow` prefix, passed as compile definitions like `QT_NAMESPACE`, so moc and every user of the

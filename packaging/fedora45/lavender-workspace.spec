@@ -166,8 +166,8 @@ done
 for qml in workspace taskmanager kicker shell sessions; do
     take "lib64/qt6/qml/com/oniimediaworks/rainbow/$qml" "lib64/qt6/qml/com/oniimediaworks/rainbow/$qml"
 done
-take lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so \
-     lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so
+take lib64/qt6/plugins/plasma/applets/com.oniimediaworks.lavender.lock_logout.so \
+     lib64/qt6/plugins/plasma/applets/com.oniimediaworks.lavender.lock_logout.so
 take include/rainbow-workspace                 include/rainbow-workspace
 take include/rainbow-taskmanager               include/rainbow-taskmanager
 take lib64/cmake/RainbowWorkspace              lib64/cmake/RainbowWorkspace
@@ -209,7 +209,7 @@ list() { # list NAME PATH...  (writes %{_builddir}/files-NAME.list)
     { echo "%dir %{lavender_prefix}"; emit "$@"; } | sort -u > %{_builddir}/files-$name.list
 }
 list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/com/oniimediaworks/rainbow/shell etc/xdg/kdeglobals \
-    lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so
+    lib64/qt6/plugins/plasma/applets/com.oniimediaworks.lavender.lock_logout.so
 echo "%dir %{lavender_prefix}/etc" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/etc/xdg" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/share" >> %{_builddir}/files-shell.list

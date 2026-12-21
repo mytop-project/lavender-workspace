@@ -12,13 +12,13 @@ index 90eaa15..1c0852c 100644
      SOURCES ${kickerplugin_SRCS}
      DEPENDENCIES QtCore QtQuick org.kde.plasma.core
 diff --git a/applets/lock_logout/CMakeLists.txt b/applets/lock_logout/CMakeLists.txt
-index b74c23a..a3294b4 100644
+index b74c23a..48cb55c 100644
 --- a/applets/lock_logout/CMakeLists.txt
 +++ b/applets/lock_logout/CMakeLists.txt
 @@ -1,4 +1,5 @@
 -plasma_add_applet(org.kde.plasma.lock_logout
-+# Rainbow copy (tracker #1013): imports the Rainbow session module, own plugin id.
-+plasma_add_applet(com.oniimediaworks.rainbow.applet.lock_logout
++# Lavender copy (tracker #1013): imports the Rainbow session module, own plugin id.
++plasma_add_applet(com.oniimediaworks.lavender.lock_logout
      QML_SOURCES
          main.qml
          config.qml
@@ -297,17 +297,17 @@ index 1b73524..7da260b 100644
      DEPENDENCIES QtQuick
  )
 diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
-index 1754e2e..552a4fa 100644
+index 1754e2e..43f3fd3 100644
 --- a/shell/shellcorona.cpp
 +++ b/shell/shellcorona.cpp
 @@ -88,6 +88,12 @@ static bool inMytopSession()
      return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
  }
  
-+// Lavender's own shell package (the Rainbow fork of plasma-desktop's), never KDE's (tracker #1013).
++// Lavender's own shell package (lavender-desktop, the fork of plasma-desktop's), never KDE's (tracker #1013).
 +static QString mytopDesktopShell()
 +{
-+    return u"com.oniimediaworks.rainbow.desktop"_s;
++    return u"com.oniimediaworks.lavender.desktop"_s;
 +}
 +
  Q_DECLARE_METATYPE(QColor)
@@ -327,14 +327,14 @@ index 1754e2e..552a4fa 100644
              panel.lengthMode = "fill";
              if (screen === 0) {
 -                const launcher = panel.addWidget("org.kde.plasma.kickoff");
-+                const launcher = panel.addWidget("com.oniimediaworks.rainbow.applet.kickoff");
++                const launcher = panel.addWidget("com.oniimediaworks.lavender.kickoff");
                  if (launcher) {
                      launcher.currentConfigGroup = ["General"];
                      launcher.writeConfig("icon", "mytop-preview");
                  }
              }
 -            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
-+            const tasks = panel.addWidget("com.oniimediaworks.rainbow.applet.taskmanager");
++            const tasks = panel.addWidget("com.oniimediaworks.lavender.taskmanager");
              if (tasks) {
                  tasks.currentConfigGroup = ["General"];
                  tasks.writeConfig("showOnlyCurrentScreen", true);
