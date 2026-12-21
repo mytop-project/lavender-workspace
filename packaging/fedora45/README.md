@@ -9,31 +9,44 @@ replaced stock Plasma. The repository name lives in `lavender-repo.conf` only.
 
 ## Pieces
 
-| Package | Files under `/usr/lib/lavender` | Replaces, inside Lavender only |
-| --- | --- | --- |
-| `lavender-shell` | `bin/plasmashell`, `bin/lavender-adapters-v1`, QML `org.kde.plasma.shell` | `/usr/bin/plasmashell` |
-| `lavender-libkworkspace` | `lib64/libkworkspace6.so.6*`, QML `org.kde.kworkspace` | stock `libkworkspace6` and its QML module |
-| `lavender-libtaskmanager` | `lib64/libtaskmanager.so.6*`, QML `org.kde.taskmanager` | stock `libtaskmanager` and its QML module |
-| `lavender-kicker-plugin` | QML `org.kde.plasma.private.kicker` | stock kicker QML plugin |
-| `lavender-workspace` | none (requires the four above) | |
+| Package | Files under `/usr/lib/lavender` |
+| --- | --- |
+| `lavender-shell` | `bin/plasmashell`, `bin/lavender-adapters-v1`, QML `com.oniimediaworks.rainbow.shell`, applet `com.oniimediaworks.rainbow.applet.lock_logout` |
+| `lavender-libkworkspace` | `lib64/librainbow-workspace.so.1*`, QML `com.oniimediaworks.rainbow.workspace` and `com.oniimediaworks.rainbow.sessions` |
+| `lavender-libtaskmanager` | `lib64/librainbow-taskmanager.so.1*`, QML `com.oniimediaworks.rainbow.taskmanager` |
+| `lavender-kicker-plugin` | QML `com.oniimediaworks.rainbow.kicker` |
+| `lavender-workspace-devel` | headers and the `RainbowWorkspace` and `RainbowTaskManager` CMake packages |
+| `lavender-workspace` | none (requires the pieces above) |
 
-**Consumed from stock, not duplicated:** all other Plasma Workspace parts
-(kded modules, krunner, startplasma, ksmserver, other applets, look-and-feel
-and so on), libplasma, Plasma Desktop and its applets, KWin, KDE Frameworks,
-Qt and the KDE applications. The package `Requires` the matching stock
-packages at the same upstream version.
+## Names: nothing shared with KDE (tracker #1013)
 
-## Which path wins
+Rule (Mech, 2026-12-21): "Our libraries need to namespace differently, even if they're the same
+code with only a single line changed." The libraries are shared by Lavender and Lilac, so they use
+the shared environment name, `com.oniimediaworks.rainbow`.
 
-The Lavender session puts `/usr/lib/lavender` first in `PATH`,
-`LD_LIBRARY_PATH`, `QML_IMPORT_PATH`, `QML2_IMPORT_PATH`, `QT_PLUGIN_PATH`,
-`XDG_DATA_DIRS` and `XDG_CONFIG_DIRS`. A path that exists under the prefix is
-used; every other path falls through to stock. Swapping one more stock piece
-for a Lavender fork therefore means adding one package that installs it at its
-stock-relative path under the prefix. Removing the package returns to stock.
-No stock file, package or configuration is touched, and nothing is registered
-with `ldconfig`, no autostart entry, D-Bus service, systemd unit, polkit file,
-icon, portal setting or session entry is installed here.
+`lavender-workspace-rainbow-names.patch` (applied after the Mytop patch) gives every forked piece
+its own name: sonames (`librainbow-workspace.so.1`, `librainbow-taskmanager.so.1`), CMake packages
+(`RainbowWorkspace`, `RainbowTaskManager`, targets `Rainbow::Workspace`, `Rainbow::TaskManager`), C++
+names (the `TaskManager` namespace becomes `RainbowTaskManager`; libkworkspace's exported classes get a
+`Rainbow` prefix, passed as compile definitions like `QT_NAMESPACE`, so moc and every user of the
+headers see the same names), QML module URIs, the shell's QML module and the lock/logout applet id.
+QML type names stay KDE's, so forked QML only changes its imports.
+
+KDE processes therefore never load a Lavender library, and a Lavender process that also loads KDE's
+copy (a stock applet in Lavender's shell) has no duplicate symbols. CI proves it from the built
+packages: no file, `Provides`, soname, QML module, CMake package, Plasma plugin or package id or
+exported C++ symbol is shared with Fedora's Plasma packages (`check-kde-name-overlap.sh` from
+carabiner), and Lavender's shell resolves the Rainbow libraries through RUNPATH alone.
+
+Applets and the shell package from plasma-desktop that import these modules are forked in their own
+repository under Rainbow ids, since a stock applet importing a KDE module gets KDE's module.
+
+## How Lavender finds its files
+
+Lavender's binaries and plugins find the Rainbow libraries through RUNPATH
+(`/usr/lib/lavender/lib64`); no `LD_LIBRARY_PATH` is needed. The Lavender session adds the prefix to
+the QML and plugin paths of its own processes only; with unique names these add files and replace
+none. No stock file, package or configuration is touched.
 
 The build keeps `CMAKE_INSTALL_PREFIX=/usr`, so the shell keeps the stock
 locations of every helper it launches; the files are then moved into the
@@ -47,13 +60,7 @@ first (INSTALL.md in the Bazzite package folder).
 
 ## Upstream names that remain
 
-These are interfaces consumed from stock KDE and stay compatible: the
-`plasmashell` binary; `libkworkspace6.so.6`, `libtaskmanager.so.6`; QML
-modules `org.kde.plasma.shell`, `org.kde.plasma.private.kicker`,
-`org.kde.kworkspace`, `org.kde.taskmanager`; the `org.kde.plasmashell` and
-`org.kde.PlasmaShell` D-Bus names; `org.kde.plasma.desktop` and
-`org.kde.plasma.mobileshell` shell ids; the `plasma-` menu prefix and
-`PLASMA_PLATFORM`. A later per-piece rename would touch them in the package
-that owns them: `lavender-shell` (binary, shell QML, D-Bus names, shell ids),
-`lavender-libkworkspace`, `lavender-libtaskmanager`, `lavender-kicker-plugin`
-(their sonames and QML ids).
+Interfaces consumed from stock KDE, not libraries: the `plasmashell` binary name (under the prefix,
+started by absolute path) and the `org.kde.plasmashell` and `org.kde.PlasmaShell` D-Bus names. KDE and
+Lavender logged in at the same time as the same user is not supported, the same as two Plasma
+sessions (tracker #1013, section E).

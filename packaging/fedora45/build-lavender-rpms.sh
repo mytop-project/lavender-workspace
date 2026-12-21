@@ -35,6 +35,7 @@ printf '%s  %s\n' "$sha256" "$work/stock.src.rpm" | sha256sum --check
 (cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames)
 cp "$work/srpm/plasma-workspace-$version.tar.xz" "$top/SOURCES/"
 cp "$packaging/lavender-workspace-mytop.patch" "$top/SOURCES/"
+cp "$packaging/lavender-workspace-rainbow-names.patch" "$top/SOURCES/"
 cp "$packaging/lavender-extras/lavender-screensaver-bridge" "$top/SOURCES/"
 # The Fedora spec is the single source of the build dependencies.
 grep -E '^BuildRequires:' "$work/srpm/plasma-workspace.spec" > "$top/SOURCES/fedora-buildrequires.inc"
@@ -88,6 +89,16 @@ if rpm -qpl "$repository"/*.rpm | grep -v '^/usr/lib/lavender' | grep -v '^/usr/
 fi
 test $fail = 0
 
+# --- No shared names with KDE (tracker #1013): sonames, QML modules, CMake packages,
+# Plasma plugin and package ids, exported C++ symbols. plasma-desktop (any release; its names
+# do not change between releases) is added so its applets and shell package are compared too.
+names_stock=$work/names-stock
+mkdir "$names_stock"
+cp "$stock"/*.rpm "$names_stock/"
+dnf5 -y --enablerepo=updates download --destdir "$names_stock" --arch x86_64 --arch noarch \
+    plasma-desktop >/dev/null
+bash "${KDE_NAME_GUARD:?KDE_NAME_GUARD (carabiner packaging/check-kde-name-overlap.sh) required}" "$repository" "$names_stock"
+
 # --- Install beside stock when the Fedora repositories still carry this release ---
 if dnf5 -y install "plasma-workspace-$version" "plasma-desktop-$version" "libplasma-$version" >/dev/null 2>&1; then
     rpm -q plasma-workspace plasma-desktop libplasma
@@ -100,12 +111,16 @@ if dnf5 -y install "plasma-workspace-$version" "plasma-desktop-$version" "libpla
     rpm -qf /usr/bin/plasmashell | grep -q '^plasma-workspace-'
     rpm -qf /usr/lib/lavender/bin/plasmashell | grep -q '^lavender-shell-'
     echo "stock plasmashell resolves to: $(rpm -qf /usr/bin/plasmashell)"
-    echo "without the session environment, Lavender's plasmashell links:"
-    ldd /usr/lib/lavender/bin/plasmashell | grep -E 'kworkspace' || :
-    echo "with LD_LIBRARY_PATH=/usr/lib/lavender/lib64:"
-    LD_LIBRARY_PATH=/usr/lib/lavender/lib64 ldd /usr/lib/lavender/bin/plasmashell | grep -E 'kworkspace'
-    LD_LIBRARY_PATH=/usr/lib/lavender/lib64 ldd /usr/lib/lavender/bin/plasmashell | grep -E 'kworkspace' | grep -q /usr/lib/lavender/lib64/
-    ldd /usr/lib/lavender/bin/plasmashell | grep -q 'not found' && { echo 'FAIL: unresolved libraries'; exit 1; }
+    # No LD_LIBRARY_PATH: RUNPATH alone must find the Rainbow libraries, and nothing may load
+    # KDE's libkworkspace6 or libtaskmanager under the Lavender prefix (tracker #1013).
+    echo "Lavender's plasmashell links:"
+    ldd /usr/lib/lavender/bin/plasmashell | grep -E 'rainbow|kworkspace|taskmanager' || :
+    ldd /usr/lib/lavender/bin/plasmashell | grep -q '/usr/lib/lavender/lib64/librainbow-workspace.so.1' ||
+        { echo 'FAIL: plasmashell does not find librainbow-workspace through RUNPATH'; exit 1; }
+    for f in $(find /usr/lib/lavender -name '*.so*' -type f) /usr/lib/lavender/bin/plasmashell; do
+        if ldd "$f" | grep -q 'not found'; then echo "FAIL: unresolved libraries in $f"; ldd "$f" | grep 'not found'; exit 1; fi
+        if ldd "$f" | grep -E '/usr/lib/lavender/.*(libkworkspace6|libtaskmanager)'; then echo "FAIL: $f"; exit 1; fi
+    done
     echo 'install beside stock: ok'
 else
     echo "Fedora repositories no longer carry stock Plasma $version; install check skipped (file and provides overlap checked above)."

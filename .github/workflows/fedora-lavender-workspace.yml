@@ -41,12 +41,21 @@ jobs:
           persist-credentials: false
           path: workflow
           sparse-checkout: packaging/fedora45
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/carabiner
+          ref: develop
+          persist-credentials: false
+          path: guard
+          sparse-checkout: packaging/check-kde-name-overlap.sh
+          sparse-checkout-cone-mode: false
       - name: Build and check the parallel Lavender workspace packages
         shell: bash
         env:
           UPSTREAM_VERSION: ${{ matrix.upstream }}
           PACKAGING_REV: ${{ github.sha }}
         run: |
+          export KDE_NAME_GUARD=$PWD/guard/packaging/check-kde-name-overlap.sh
           bash workflow/packaging/fedora45/build-lavender-rpms.sh \
             "$PWD/workflow" "$PWD/repository"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

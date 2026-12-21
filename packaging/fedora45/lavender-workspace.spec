@@ -3,10 +3,17 @@
 # This spec builds the Fedora plasma-workspace sources with the Mytop source
 # patch, then ships only the five patched pieces, under a private prefix:
 #
-#   lavender-shell            plasmashell            shell/
-#   lavender-libkworkspace    libkworkspace6 + QML   libkworkspace/
-#   lavender-libtaskmanager   libtaskmanager + QML   libtaskmanager/
-#   lavender-kicker-plugin    private.kicker QML     applets/kicker/
+#   lavender-shell            plasmashell, lock/logout applet   shell/, applets/lock_logout/
+#   lavender-libkworkspace    librainbow-workspace + QML        libkworkspace/, components/sessionsprivate/
+#   lavender-libtaskmanager   librainbow-taskmanager + QML      libtaskmanager/
+#   lavender-kicker-plugin    Rainbow kicker QML module         applets/kicker/
+#   lavender-workspace-devel  headers and CMake packages for the Rainbow libraries
+#
+# Every library, QML module, CMake package and applet here has its own Rainbow name
+# (com.oniimediaworks.rainbow, shared by Lavender and Lilac), even where the code is KDE's
+# with one line changed, so KDE and Lavender coexist on one install (tracker #1013).
+# lavender-workspace-rainbow-names.patch does the renames; the overlap check in
+# build-lavender-rpms.sh proves no name is shared with stock Plasma.
 #
 # Each piece is its own package at its stock-relative path under the prefix.
 # To swap another stock piece for a Lavender fork, add a package that installs
@@ -15,8 +22,9 @@
 # Nothing here uses a stock package name, owns a stock path, or provides a
 # stock capability. The build keeps CMAKE_INSTALL_PREFIX=/usr so the binaries
 # keep the stock locations of every helper they launch. The files are then
-# moved to %%{lavender_prefix}; the Lavender session selects them with PATH,
-# LD_LIBRARY_PATH and QML_IMPORT_PATH, and no other session sees them.
+# moved to %%{lavender_prefix}. Lavender's binaries and plugins find the Rainbow
+# libraries through RUNPATH, so no LD_LIBRARY_PATH is needed; the Lavender shell
+# finds the Rainbow QML modules and applets through its own QML and plugin paths.
 #
 # The BuildRequires come from the Fedora spec (fedora-buildrequires.inc is
 # generated from it by the build script, so they never drift).
@@ -29,6 +37,9 @@
 %global debug_package %{nil}
 %global _build_id_links none
 %global __provides_exclude_from ^%{lavender_prefix}/.*$
+# The Rainbow libraries are found through RUNPATH, not the system linker path, so their
+# sonames are neither provided nor required; the subpackages require each other instead.
+%global __requires_exclude ^librainbow-(workspace|taskmanager)\\.so.*$
 
 Name:           lavender-workspace
 Summary:        Lavender's own workspace pieces, installed beside stock KDE Plasma
@@ -39,6 +50,7 @@ URL:            %{?lavender_workspace_url}%{!?lavender_workspace_url:https://exa
 
 Source0:        %{stock_source}-%{version}.tar.xz
 Patch108:       lavender-workspace-mytop.patch
+Patch109:       lavender-workspace-rainbow-names.patch
 Source1:        lavender-screensaver-bridge
 
 BuildRequires:  wayland-protocols-devel >= 1.42
@@ -63,6 +75,7 @@ retains its upstream credits and licensing.
 
 %package -n lavender-shell
 Summary:        Lavender's desktop shell
+Requires:       lavender-libkworkspace%{?_isa} = %{version}-%{release}
 Requires:       plasma-workspace = %{version}
 Requires:       plasma-desktop = %{version}
 Requires:       libplasma = %{version}
@@ -71,24 +84,38 @@ Lavender's shell process with the Mytop adapters, installed under
 %{lavender_prefix}/bin. It is started only by the Lavender session.
 
 %package -n lavender-libkworkspace
-Summary:        Lavender's session library
+Summary:        Rainbow session library (librainbow-workspace)
 Requires:       libkworkspace6%{?_isa} = %{version}
 %description -n lavender-libkworkspace
-Lavender's copy of the session library and its QML module, found only through
-the Lavender session's LD_LIBRARY_PATH and QML_IMPORT_PATH.
+Rainbow's copy of KDE's session library, with its own library, C++ and QML
+names (com.oniimediaworks.rainbow.workspace, com.oniimediaworks.rainbow.sessions),
+so it never replaces KDE's libkworkspace6 in any process.
 
 %package -n lavender-libtaskmanager
-Summary:        Lavender's task manager library
+Summary:        Rainbow task manager library (librainbow-taskmanager)
 Requires:       plasma-workspace-libs%{?_isa} = %{version}
+Requires:       lavender-libkworkspace%{?_isa} = %{version}-%{release}
 %description -n lavender-libtaskmanager
-Lavender's copy of the task manager library and its QML module, found only
-through the Lavender session's LD_LIBRARY_PATH and QML_IMPORT_PATH.
+Rainbow's copy of KDE's task manager library, with its own library, C++ and
+QML names (com.oniimediaworks.rainbow.taskmanager), so it never replaces KDE's
+libtaskmanager in any process.
 
 %package -n lavender-kicker-plugin
-Summary:        Lavender's application menu plugin
+Summary:        Rainbow application menu QML module
 Requires:       plasma-workspace-libs%{?_isa} = %{version}
+Requires:       lavender-libkworkspace%{?_isa} = %{version}-%{release}
 %description -n lavender-kicker-plugin
-Lavender's copy of the application menu QML plugin with the lock action.
+Rainbow's copy of the application menu QML module with the lock action,
+as com.oniimediaworks.rainbow.kicker.
+
+%package -n lavender-workspace-devel
+Summary:        Headers and CMake packages for the Rainbow libraries
+Requires:       lavender-libkworkspace%{?_isa} = %{version}-%{release}
+Requires:       lavender-libtaskmanager%{?_isa} = %{version}-%{release}
+%description -n lavender-workspace-devel
+Headers and the RainbowWorkspace and RainbowTaskManager CMake packages, under
+%{lavender_prefix}, for building Rainbow's forks of KDE applets against the
+Rainbow libraries.
 
 %package -n lavender-screensaver-bridge
 Summary:        Keeps the screen awake for applications that ask, in Lavender
@@ -111,7 +138,9 @@ locker hosted inside its compositor to answer it.
   -DGLIBC_LOCALE_GEN:BOOL=OFF \
   -DGLIBC_LOCALE_PREGENERATED:BOOL=ON \
   -DMYTOP_EXT_WORKSPACE:BOOL=ON \
-  -DMYTOP_WLR_PROTOCOLS_DIR:PATH=%{_datadir}/wlr-protocols/unstable
+  -DMYTOP_WLR_PROTOCOLS_DIR:PATH=%{_datadir}/wlr-protocols/unstable \
+  -DCMAKE_SKIP_INSTALL_RPATH:BOOL=OFF \
+  -DCMAKE_INSTALL_RPATH:STRING=%{lavender_prefix}/%{_lib}
 %cmake_build
 
 %install
@@ -129,14 +158,27 @@ take() {
 }
 take bin/plasmashell                     bin/plasmashell
 take bin/lavender-adapters-v1            bin/lavender-adapters-v1
-for lib in libkworkspace6 libtaskmanager; do
-    for f in "$stage"/usr/lib64/$lib.so.6*; do
+for lib in librainbow-workspace librainbow-taskmanager; do
+    for f in "$stage"/usr/lib64/$lib.so*; do
         take "lib64/$(basename "$f")" "lib64/$(basename "$f")"
     done
 done
-for qml in org/kde/kworkspace org/kde/taskmanager org/kde/plasma/private/kicker org/kde/plasma/shell; do
-    take "lib64/qt6/qml/$qml" "lib64/qt6/qml/$qml"
+for qml in workspace taskmanager kicker shell sessions; do
+    take "lib64/qt6/qml/com/oniimediaworks/rainbow/$qml" "lib64/qt6/qml/com/oniimediaworks/rainbow/$qml"
 done
+take lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so \
+     lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so
+take include/rainbow-workspace                 include/rainbow-workspace
+take include/rainbow-taskmanager               include/rainbow-taskmanager
+take lib64/cmake/RainbowWorkspace              lib64/cmake/RainbowWorkspace
+take lib64/cmake/RainbowTaskManager            lib64/cmake/RainbowTaskManager
+# The CMake packages were generated for /usr; point them at the prefix they are installed under.
+grep -rlZ '/usr/' "$lav/lib64/cmake" | xargs -0 -r sed -i \
+    -e 's|/usr/include/rainbow-|%{lavender_prefix}/include/rainbow-|g' \
+    -e 's|/usr/lib64/librainbow-|%{lavender_prefix}/lib64/librainbow-|g'
+if grep -rnE 'include/(kworkspace6|taskmanager)\b|libkworkspace6|libtaskmanager\.so|PW::' "$lav/lib64/cmake"; then
+    echo 'the Rainbow CMake packages still name a stock KDE library' >&2; exit 1
+fi
 install -D -m 755 %{SOURCE1} "$lav/libexec/lavender-screensaver-bridge"
 install -d "$lav/share/dbus-1/services"
 printf '[D-BUS Service]\nName=org.freedesktop.ScreenSaver\nExec=%s/libexec/lavender-screensaver-bridge\n' \
@@ -166,17 +208,22 @@ list() { # list NAME PATH...  (writes %{_builddir}/files-NAME.list)
     name=$1; shift
     { echo "%dir %{lavender_prefix}"; emit "$@"; } | sort -u > %{_builddir}/files-$name.list
 }
-list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/org/kde/plasma/shell etc/xdg/kdeglobals
+list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/com/oniimediaworks/rainbow/shell etc/xdg/kdeglobals \
+    lib64/qt6/plugins/plasma/applets/com.oniimediaworks.rainbow.applet.lock_logout.so
 echo "%dir %{lavender_prefix}/etc" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/etc/xdg" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/share" >> %{_builddir}/files-shell.list
-libs() { # libs NAME LIB QML
-    list "$1" "lib64/$2.so.6" "$3"
-    for f in "$lav"/lib64/$2.so.6.*; do echo "%{lavender_prefix}/lib64/$(basename "$f")" >> %{_builddir}/files-$1.list; done
+libs() { # libs NAME LIB QML...
+    name=$1 lib=$2; shift 2
+    list "$name" "lib64/$lib.so.1" "$@"
+    for f in "$lav"/lib64/$lib.so.1.*; do echo "%{lavender_prefix}/lib64/$(basename "$f")" >> %{_builddir}/files-$name.list; done
 }
-libs libkworkspace libkworkspace6 lib64/qt6/qml/org/kde/kworkspace
-libs libtaskmanager libtaskmanager lib64/qt6/qml/org/kde/taskmanager
-list kicker lib64/qt6/qml/org/kde/plasma/private/kicker
+rb=lib64/qt6/qml/com/oniimediaworks/rainbow
+libs libkworkspace librainbow-workspace $rb/workspace $rb/sessions
+libs libtaskmanager librainbow-taskmanager $rb/taskmanager
+list kicker $rb/kicker
+list devel include/rainbow-workspace include/rainbow-taskmanager lib64/cmake/RainbowWorkspace lib64/cmake/RainbowTaskManager \
+    lib64/librainbow-workspace.so lib64/librainbow-taskmanager.so
 list screensaver libexec/lavender-screensaver-bridge share/dbus-1/services/org.freedesktop.ScreenSaver.service
 # Nothing may be left behind that no list owns.
 (cd %{buildroot} && find . ! -type d | sed 's|^\.||') | sort > %{_builddir}/all.list
@@ -190,6 +237,17 @@ python3 -m py_compile %{buildroot}%{lavender_prefix}/libexec/lavender-screensave
 find %{buildroot} -name __pycache__ -prune -exec rm -rf {} +
 test -r %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
 grep -Fx lavender-adapters-v1 %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
+# The shell and every plugin find the Rainbow libraries through RUNPATH, never LD_LIBRARY_PATH.
+for f in %{buildroot}%{lavender_prefix}/bin/plasmashell $(find %{buildroot}%{lavender_prefix}/lib64/qt6 -name '*.so'); do
+    if readelf -d "$f" | grep -q 'NEEDED.*librainbow-'; then
+        readelf -d "$f" | grep -E '(RUNPATH|RPATH).*\[%{lavender_prefix}/%{_lib}\]' >/dev/null ||
+            { echo "no RUNPATH to %{lavender_prefix}/%{_lib}: $f" >&2; exit 1; }
+    fi
+done
+# No stock library name is left in anything shipped.
+if find %{buildroot}%{lavender_prefix} -type f -exec readelf -d {} \; 2>/dev/null | grep -E 'NEEDED.*(libkworkspace6|libtaskmanager\.so)'; then
+    echo 'a shipped binary still links a stock KDE workspace library' >&2; exit 1
+fi
 # Nothing outside the private prefix and the package's license directory.
 bad=$(find %{buildroot} ! -type d | grep -v '^%{buildroot}%{lavender_prefix}/' || :)
 test -z "$bad" || { printf 'Outside the Lavender prefix:\n%s\n' "$bad" >&2; exit 1; }
@@ -209,10 +267,17 @@ test -z "$bad" || { printf 'Outside the Lavender prefix:\n%s\n' "$bad" >&2; exit
 %files -n lavender-kicker-plugin -f %{_builddir}/files-kicker.list
 %license LICENSES
 
+%files -n lavender-workspace-devel -f %{_builddir}/files-devel.list
+%license LICENSES
+
 %files -n lavender-screensaver-bridge -f %{_builddir}/files-screensaver.list
 %license LICENSES
 
 %changelog
+* Mon Dec 21 2026 Droidtop development <droidtop-development@users.noreply.github.com> - 6.8.4-1.lavender.1
+- Give the forked libraries, QML modules, CMake packages and the lock/logout
+  applet their own Rainbow names, find them through RUNPATH, and ship headers
+  and CMake packages in lavender-workspace-devel (tracker #1013).
 * Thu Dec 03 2026 Droidtop development <droidtop-development@users.noreply.github.com> - 6.8.3-1.lavender.1
 - Package the shell, session library, task manager library and menu plugin
   as separate packages under /usr/lib/lavender.

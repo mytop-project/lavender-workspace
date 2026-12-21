@@ -1,0 +1,367 @@
+diff --git a/applets/kicker/CMakeLists.txt b/applets/kicker/CMakeLists.txt
+index 90eaa15..1c0852c 100644
+--- a/applets/kicker/CMakeLists.txt
++++ b/applets/kicker/CMakeLists.txt
+@@ -45,7 +45,7 @@ qt_add_dbus_interface(kickerplugin_SRCS ${CMAKE_SOURCE_DIR}/krunner/dbus/org.kde
+ qt_add_dbus_interface(kickerplugin_SRCS ${CMAKE_SOURCE_DIR}/ksmserver/org.kde.KSMServerInterface.xml ksmserver_interface)
+ 
+ ecm_add_qml_module(kickerplugin
+-    URI "org.kde.plasma.private.kicker"
++    URI "com.oniimediaworks.rainbow.kicker"
+     VERSION 0.1
+     SOURCES ${kickerplugin_SRCS}
+     DEPENDENCIES QtCore QtQuick org.kde.plasma.core
+diff --git a/applets/lock_logout/CMakeLists.txt b/applets/lock_logout/CMakeLists.txt
+index b74c23a..a3294b4 100644
+--- a/applets/lock_logout/CMakeLists.txt
++++ b/applets/lock_logout/CMakeLists.txt
+@@ -1,4 +1,5 @@
+-plasma_add_applet(org.kde.plasma.lock_logout
++# Rainbow copy (tracker #1013): imports the Rainbow session module, own plugin id.
++plasma_add_applet(com.oniimediaworks.rainbow.applet.lock_logout
+     QML_SOURCES
+         main.qml
+         config.qml
+diff --git a/applets/lock_logout/ConfigGeneral.qml b/applets/lock_logout/ConfigGeneral.qml
+index 0fb90da..8ab62e9 100644
+--- a/applets/lock_logout/ConfigGeneral.qml
++++ b/applets/lock_logout/ConfigGeneral.qml
+@@ -11,7 +11,7 @@ import QtQuick
+ import QtQuick.Layouts
+ import QtQuick.Controls as QQC2
+ import org.kde.kirigami as Kirigami
+-import org.kde.plasma.private.sessions
++import com.oniimediaworks.rainbow.sessions
+ import org.kde.kcmutils as KCM
+ import "data.js" as Data
+ 
+diff --git a/applets/lock_logout/main.qml b/applets/lock_logout/main.qml
+index e6db325..9cdf96c 100644
+--- a/applets/lock_logout/main.qml
++++ b/applets/lock_logout/main.qml
+@@ -11,7 +11,7 @@ import QtQuick.Layouts
+ import org.kde.plasma.plasmoid
+ import org.kde.plasma.core as PlasmaCore
+ import "data.js" as Data
+-import org.kde.plasma.private.sessions
++import com.oniimediaworks.rainbow.sessions
+ import org.kde.kirigami as Kirigami
+ 
+ PlasmoidItem {
+diff --git a/components/sessionsprivate/CMakeLists.txt b/components/sessionsprivate/CMakeLists.txt
+index dec965b..5ef84d0 100644
+--- a/components/sessionsprivate/CMakeLists.txt
++++ b/components/sessionsprivate/CMakeLists.txt
+@@ -8,7 +8,7 @@ qt_add_dbus_interface(sessionsprivateplugin_SRCS ${SCREENSAVER_DBUS_INTERFACE} s
+ kconfig_add_kcfg_files(sessionsprivateplugin_SRCS kscreensaversettings.kcfgc)
+ 
+ ecm_add_qml_module(sessionsprivateplugin
+-    URI "org.kde.plasma.private.sessions"
++    URI "com.oniimediaworks.rainbow.sessions"
+     VERSION 2.0
+     GENERATE_PLUGIN_SOURCE
+     DEPENDENCIES QtCore
+diff --git a/components/sessionsprivate/types.h b/components/sessionsprivate/types.h
+index 49898fd..ce023ba 100644
+--- a/components/sessionsprivate/types.h
++++ b/components/sessionsprivate/types.h
+@@ -13,5 +13,5 @@
+ struct SessionManagementForeign {
+     Q_GADGET
+     QML_NAMED_ELEMENT(SessionManagement)
+-    QML_FOREIGN(SessionManagement)
++    QML_FOREIGN(RainbowSessionManagement)
+ };
+diff --git a/libkworkspace/CMakeLists.txt b/libkworkspace/CMakeLists.txt
+index 6f85f0a..73eea69 100644
+--- a/libkworkspace/CMakeLists.txt
++++ b/libkworkspace/CMakeLists.txt
+@@ -24,21 +24,39 @@ qt_add_dbus_interface(kworkspace_LIB_SRCS ${plasma-workspace_SOURCE_DIR}/startkd
+ 
+ add_library(kworkspace ${kworkspace_LIB_SRCS})
+ ecm_add_qml_module(kworkspace
+-    URI "org.kde.kworkspace"
++    URI "com.oniimediaworks.rainbow.workspace"
+     VERSION 1.0
+     GENERATE_PLUGIN_SOURCE
+ )
+ add_library(PW::KWorkspace ALIAS kworkspace)
++# Rainbow (Lavender and Lilac) owns this copy: own library, CMake, QML and C++ names (tracker #1013).
++add_library(Rainbow::Workspace ALIAS kworkspace)
+ set_target_properties(kworkspace PROPERTIES
+-                             VERSION ${PROJECT_VERSION}
+-                             SOVERSION ${PROJECT_VERSION_MAJOR}
+-                             EXPORT_NAME KWorkspace
+-                             OUTPUT_NAME kworkspace6
++                             VERSION 1.0.0
++                             SOVERSION 1
++                             EXPORT_NAME Workspace
++                             OUTPUT_NAME rainbow-workspace
+                       )
+ 
+ qt_extract_metatypes(kworkspace)
+ 
+ generate_export_header(kworkspace)
++# Every exported C++ name gets a Rainbow name, so a process that loads KDE's libkworkspace6 and this
++# library has no duplicate symbols. Passed as definitions (like QT_NAMESPACE) so moc sees them too, and
++# exported, so everything built against this library uses the same names.
++target_compile_definitions(kworkspace PUBLIC
++    SessionManagement=RainbowSessionManagement
++    SessionBackend=RainbowSessionBackend
++    LogindSessionBackend=RainbowLogindSessionBackend
++    DummySessionBackend=RainbowDummySessionBackend
++    TestSessionBackend=RainbowTestSessionBackend
++    KDisplayManager=RainbowDisplayManager
++    SessEnt=RainbowSessEnt
++    KWorkSpace=RainbowWorkSpace
++    OutputOrderWatcher=RainbowOutputOrderWatcher
++    OutputOrderWatcherPrivate=RainbowOutputOrderWatcherPrivate
++    AutostartScriptDesktopFile=RainbowAutostartScriptDesktopFile
++)
+ target_link_libraries(kworkspace
+     PUBLIC
+         Qt::Core
+@@ -53,7 +71,7 @@ target_link_libraries(kworkspace
+         KF6::Service
+ )
+ target_include_directories(kworkspace PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
+-                                      INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/kworkspace6>" )
++                                      INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/rainbow-workspace>" )
+ 
+ configure_file(config-libkworkspace.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-libkworkspace.h)
+ 
+@@ -61,8 +79,8 @@ if(HAVE_X11)
+     target_link_libraries(kworkspace PRIVATE X11::Xau XCB::XCB XCB::RANDR)
+ endif()
+ 
+-write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/LibKWorkspaceConfigVersion.cmake VERSION
+-                                     "${PROJECT_VERSION}" COMPATIBILITY AnyNewerVersion)
++write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/RainbowWorkspaceConfigVersion.cmake VERSION
++                                     1.0.0 COMPATIBILITY SameMajorVersion)
+ 
+ 
+ ecm_qt_declare_logging_category(kworkspace
+@@ -88,22 +106,22 @@ install( FILES kdisplaymanager.h
+                outputorderwatcher.h
+                ${CMAKE_CURRENT_BINARY_DIR}/config-libkworkspace.h
+                ${CMAKE_CURRENT_BINARY_DIR}/kworkspace_export.h
+-         DESTINATION ${KDE_INSTALL_INCLUDEDIR}/kworkspace6 COMPONENT Devel )
++         DESTINATION ${KDE_INSTALL_INCLUDEDIR}/rainbow-workspace COMPONENT Devel )
+ 
+-set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/LibKWorkspace)
++set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/RainbowWorkspace)
+ configure_package_config_file(LibKWorkspaceConfig.cmake.in
+-    "${CMAKE_CURRENT_BINARY_DIR}/LibKWorkspaceConfig.cmake"
++    "${CMAKE_CURRENT_BINARY_DIR}/RainbowWorkspaceConfig.cmake"
+     INSTALL_DESTINATION ${CMAKECONFIG_INSTALL_DIR})
+ 
+ install(FILES
+-        ${CMAKE_CURRENT_BINARY_DIR}/LibKWorkspaceConfig.cmake
+-        ${CMAKE_CURRENT_BINARY_DIR}/LibKWorkspaceConfigVersion.cmake
++        ${CMAKE_CURRENT_BINARY_DIR}/RainbowWorkspaceConfig.cmake
++        ${CMAKE_CURRENT_BINARY_DIR}/RainbowWorkspaceConfigVersion.cmake
+         DESTINATION ${CMAKECONFIG_INSTALL_DIR})
+ 
+ install(EXPORT libkworkspaceLibraryTargets
+-        NAMESPACE PW::
++        NAMESPACE Rainbow::
+         DESTINATION ${CMAKECONFIG_INSTALL_DIR}
+-        FILE LibKWorkspaceLibraryTargets.cmake )
++        FILE RainbowWorkspaceLibraryTargets.cmake )
+ 
+ ecm_finalize_qml_module(kworkspace)
+ 
+diff --git a/libkworkspace/LibKWorkspaceConfig.cmake.in b/libkworkspace/LibKWorkspaceConfig.cmake.in
+index db50c60..1370dff 100644
+--- a/libkworkspace/LibKWorkspaceConfig.cmake.in
++++ b/libkworkspace/LibKWorkspaceConfig.cmake.in
+@@ -3,4 +3,4 @@
+ include(CMakeFindDependencyMacro)
+ find_dependency(Qt6Core "@QT_MIN_VERSION@")
+ 
+-include("${CMAKE_CURRENT_LIST_DIR}/LibKWorkspaceLibraryTargets.cmake")
++include("${CMAKE_CURRENT_LIST_DIR}/RainbowWorkspaceLibraryTargets.cmake")
+diff --git a/libkworkspace/sessionmanagement.h b/libkworkspace/sessionmanagement.h
+index d4b978e..6bf52ac 100644
+--- a/libkworkspace/sessionmanagement.h
++++ b/libkworkspace/sessionmanagement.h
+@@ -27,7 +27,7 @@
+ class KWORKSPACE_EXPORT SessionManagement : public QObject
+ {
+     Q_OBJECT
+-    QML_ELEMENT
++    QML_NAMED_ELEMENT(SessionManagement)
+     Q_PROPERTY(State state READ state NOTIFY stateChanged)
+     Q_PROPERTY(bool canShutdown READ canShutdown NOTIFY canShutdownChanged)
+     Q_PROPERTY(bool canReboot READ canReboot NOTIFY canRebootChanged)
+diff --git a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
+index f6ad7b4..016d737 100644
+--- a/libtaskmanager/CMakeLists.txt
++++ b/libtaskmanager/CMakeLists.txt
+@@ -26,9 +26,11 @@ set(taskmanager_LIB_SRCS
+ 
+ add_library(taskmanager ${taskmanager_LIB_SRCS})
+ add_library(PW::LibTaskManager ALIAS taskmanager)
++# Rainbow (Lavender and Lilac) owns this copy: own library, CMake, QML and C++ names (tracker #1013).
++add_library(Rainbow::TaskManager ALIAS taskmanager)
+ 
+ ecm_add_qml_module(taskmanager
+-    URI "org.kde.taskmanager"
++    URI "com.oniimediaworks.rainbow.taskmanager"
+     VERSION 0.1
+     GENERATE_PLUGIN_SOURCE
+     DEPENDENCIES QtCore
+@@ -60,8 +62,11 @@ qt6_generate_wayland_protocol_client_sources(taskmanager
+ )
+ 
+ generate_export_header(taskmanager)
++# The C++ namespace gets a Rainbow name, so a process that loads KDE's libtaskmanager and this library
++# has no duplicate symbols. A definition (like QT_NAMESPACE) so moc sees it too; exported to users.
++target_compile_definitions(taskmanager PUBLIC TaskManager=RainbowTaskManager)
+ 
+-target_include_directories(taskmanager PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>" "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/taskmanager>")
++target_include_directories(taskmanager PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>" "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/rainbow-taskmanager>")
+ 
+ # Optionally use Qt::Test if available to find a crash
+ # This can be reverted before release hopefully
+@@ -90,9 +95,10 @@ target_link_libraries(taskmanager
+ )
+ 
+ set_target_properties(taskmanager PROPERTIES
+-                      VERSION ${PROJECT_VERSION}
+-                      SOVERSION 6
+-                      EXPORT_NAME LibTaskManager)
++                      VERSION 1.0.0
++                      SOVERSION 1
++                      EXPORT_NAME TaskManager
++                      OUTPUT_NAME rainbow-taskmanager)
+ 
+ 
+ ecm_qt_declare_logging_category(taskmanager
+@@ -125,24 +131,24 @@ install(FILES
+     waylandtasksmodel.h
+     windowtasksmodel.h
+     ${CMAKE_CURRENT_BINARY_DIR}/taskmanager_export.h
+-    DESTINATION ${KDE_INSTALL_INCLUDEDIR}/taskmanager COMPONENT Devel
++    DESTINATION ${KDE_INSTALL_INCLUDEDIR}/rainbow-taskmanager COMPONENT Devel
+ )
+ 
+ ecm_finalize_qml_module(taskmanager)
+ 
+-write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfigVersion.cmake VERSION "${PROJECT_VERSION}" COMPATIBILITY AnyNewerVersion)
++write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfigVersion.cmake VERSION 1.0.0 COMPATIBILITY SameMajorVersion)
+ 
+-set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/LibTaskManager)
++set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/RainbowTaskManager)
+ 
+ configure_package_config_file(LibTaskManagerConfig.cmake.in
+-    "${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfig.cmake"
++    "${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfig.cmake"
+     INSTALL_DESTINATION ${CMAKECONFIG_INSTALL_DIR})
+ 
+-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfig.cmake
+-              ${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfigVersion.cmake
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfig.cmake
++              ${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfigVersion.cmake
+         DESTINATION ${CMAKECONFIG_INSTALL_DIR})
+ 
+ install(EXPORT libtaskmanagerLibraryTargets
+-        NAMESPACE PW::
++        NAMESPACE Rainbow::
+         DESTINATION ${CMAKECONFIG_INSTALL_DIR}
+-        FILE LibTaskManagerLibraryTargets.cmake )
++        FILE RainbowTaskManagerLibraryTargets.cmake )
+diff --git a/libtaskmanager/LibTaskManagerConfig.cmake.in b/libtaskmanager/LibTaskManagerConfig.cmake.in
+index 54198bc..a0c9c6f 100644
+--- a/libtaskmanager/LibTaskManagerConfig.cmake.in
++++ b/libtaskmanager/LibTaskManagerConfig.cmake.in
+@@ -5,5 +5,6 @@ find_dependency(Qt6Core "@QT_MIN_VERSION@")
+ find_dependency(Qt6Gui "@QT_MIN_VERSION@")
+ find_dependency(Qt6Quick "@QT_MIN_VERSION@")
+ find_dependency(KF6ItemModels "@KF6_MIN_VERSION@")
++find_dependency(RainbowWorkspace 1.0.0)
+ 
+-include("${CMAKE_CURRENT_LIST_DIR}/LibTaskManagerLibraryTargets.cmake")
++include("${CMAKE_CURRENT_LIST_DIR}/RainbowTaskManagerLibraryTargets.cmake")
+diff --git a/shell/CMakeLists.txt b/shell/CMakeLists.txt
+index 1b73524..7da260b 100644
+--- a/shell/CMakeLists.txt
++++ b/shell/CMakeLists.txt
+@@ -67,7 +67,7 @@ kconfig_add_kcfg_files(plasma_shell_SRCS ../kcms/colors/colorssettings.kcfgc GEN
+ add_executable(plasmashell)
+ 
+ ecm_add_qml_module(plasmashell
+-    URI "org.kde.plasma.shell"
++    URI "com.oniimediaworks.rainbow.shell"
+     GENERATE_PLUGIN_SOURCE
+     DEPENDENCIES QtQuick
+ )
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+index 1754e2e..552a4fa 100644
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -88,6 +88,12 @@ static bool inMytopSession()
+     return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QLatin1String("mytop-native-lavender");
+ }
+ 
++// Lavender's own shell package (the Rainbow fork of plasma-desktop's), never KDE's (tracker #1013).
++static QString mytopDesktopShell()
++{
++    return u"com.oniimediaworks.rainbow.desktop"_s;
++}
++
+ Q_DECLARE_METATYPE(QColor)
+ 
+ QDBusArgument &operator<<(QDBusArgument &argument, const QColor &color)
+@@ -799,7 +805,7 @@ void ShellCorona::load()
+         return;
+     }
+ 
+-    if (inMytopSession() && m_shell == u"org.kde.plasma.desktop"_s) {
++    if (inMytopSession() && m_shell == mytopDesktopShell()) {
+         // A Wayland session can start before Qt has received a usable output.
+         if (m_screenPool->screenOrder().isEmpty()) {
+             connect(m_screenPool, &ScreenPool::screenOrderChanged, this, &ShellCorona::load, Qt::UniqueConnection);
+@@ -1113,13 +1119,13 @@ static QString mytopPanelLayout(int firstScreen)
+             panel.hiding = "none";
+             panel.lengthMode = "fill";
+             if (screen === 0) {
+-                const launcher = panel.addWidget("org.kde.plasma.kickoff");
++                const launcher = panel.addWidget("com.oniimediaworks.rainbow.applet.kickoff");
+                 if (launcher) {
+                     launcher.currentConfigGroup = ["General"];
+                     launcher.writeConfig("icon", "mytop-preview");
+                 }
+             }
+-            const tasks = panel.addWidget("org.kde.plasma.taskmanager");
++            const tasks = panel.addWidget("com.oniimediaworks.rainbow.applet.taskmanager");
+             if (tasks) {
+                 tasks.currentConfigGroup = ["General"];
+                 tasks.writeConfig("showOnlyCurrentScreen", true);
+@@ -1136,7 +1142,7 @@ static QString mytopPanelLayout(int firstScreen)
+ void ShellCorona::loadDefaultLayout()
+ {
+ #if USE_SCRIPTING
+-    const bool mytopDesktop = inMytopSession() && shell() == u"org.kde.plasma.desktop"_s && m_testModeLayout.isEmpty();
++    const bool mytopDesktop = inMytopSession() && shell() == mytopDesktopShell() && m_testModeLayout.isEmpty();
+     QString script;
+     if (!mytopDesktop) {
+         script = m_lookAndFeelPackage.filePath("layouts", QString(shell() + u"-prelayout.js"));
+@@ -1231,7 +1237,7 @@ void ShellCorona::loadDefaultLayout()
+ void ShellCorona::extendMytopPanelLayout()
+ {
+ #if USE_SCRIPTING
+-    if (!inMytopSession() || shell() != u"org.kde.plasma.desktop"_s || config()->isImmutable()) {
++    if (!inMytopSession() || shell() != mytopDesktopShell() || config()->isImmutable()) {
+         return;
+     }
+     KConfigGroup group(config(), u"MytopPanelLayout"_s);
+@@ -3109,7 +3115,7 @@ void ShellCorona::activateLauncherMenu(const QString &screenName)
+ QString ShellCorona::defaultShell()
+ {
+     if (inMytopSession()) {
+-        return qEnvironmentVariable("PLASMA_DEFAULT_SHELL", u"org.kde.plasma.desktop"_s);
++        return qEnvironmentVariable("PLASMA_DEFAULT_SHELL", mytopDesktopShell());
+     }
+     KSharedConfig::Ptr startupConf = KSharedConfig::openConfig(QStringLiteral("plasmashellrc"));
+     KConfigGroup startupConfGroup(startupConf, u"Shell"_s);
