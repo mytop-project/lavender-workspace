@@ -18,7 +18,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        upstream: ["6.8.3", "6.8.4"]
+        # Each Plasma release is built against the Qt its stock Plasma runs on in Fedora 45:
+        # 6.8.3 on the release repository's Qt 6.11 (LAVENDER_QT_SERIES), 6.8.4 on the Qt 6.12
+        # in updates (LAVENDER_DESKTOP_QT_SERIES). Lavender's shell and applets link Qt's
+        # private QML API, which only loads on the Qt minor it was built against.
+        include:
+          - upstream: "6.8.3"
+            repos: release
+            qt_series_var: LAVENDER_QT_SERIES
+          - upstream: "6.8.4"
+            repos: updates
+            qt_series_var: LAVENDER_DESKTOP_QT_SERIES
     container: fedora:45
     timeout-minutes: 120
     steps:
@@ -27,14 +37,18 @@ jobs:
           dnf -y install git gcc gcc-c++ make redhat-rpm-config rpm-build \
             createrepo_c curl cpio patch tar gzip xz findutils diffutils \
             'dnf5-command(builddep)'
-      - name: Build against Fedora's release repository only (no updates)
+      - name: Pick the Fedora repositories for this Plasma release's Qt
+        env:
+          REPOS: ${{ matrix.repos }}
         run: |
-          # Lavender is built against the oldest Qt and KDE Frameworks it supports and runs on the
-          # newer ones. Qt from updates moves to the next minor (6.12 against stock Plasma's 6.11),
-          # and a package built against it does not load there. The lockstep Qt series is checked
-          # after the build.
-          mkdir -p /etc/dnf/repos.override.d
-          printf '[updates]\nenabled=0\n' > /etc/dnf/repos.override.d/lavender-release-only.repo
+          if [ "$REPOS" = release ]; then
+            # Release repository only: Qt 6.11 and the KDE Frameworks built for it.
+            mkdir -p /etc/dnf/repos.override.d
+            printf '[updates]\nenabled=0\n' > /etc/dnf/repos.override.d/lavender-release-only.repo
+          else
+            # Updates: Qt 6.12 and the KDE Frameworks stock Plasma 6.8.4 runs on.
+            dnf5 -y --refresh upgrade
+          fi
           dnf5 repolist --enabled
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -67,16 +81,19 @@ jobs:
           sparse-checkout: packaging/lavender-lockstep.env
       - name: Check the packages against the Lavender lockstep Qt series
         shell: bash
+        env:
+          QT_SERIES_VAR: ${{ matrix.qt_series_var }}
         run: |
           set -euo pipefail
           . lockstep/packaging/lavender-lockstep.env
+          qt_series=${!QT_SERIES_VAR}
           # Every Lavender package must need the same Qt minor, so the builds stay in lockstep.
           dnf -y install rpm >/dev/null 2>&1 || true
           bad=0
           for rpm in repository/*.rpm; do
             for tag in $(rpm -qp --requires "$rpm" | grep -oE 'Qt_6\.[0-9]+' | sort -u); do
-              if [ "$tag" != "Qt_$LAVENDER_QT_SERIES" ]; then
-                printf 'Lockstep drift: %s needs %s, lockstep Qt is %s (packaging/lavender-lockstep.env in carabiner)\n' "$rpm" "$tag" "$LAVENDER_QT_SERIES" >&2
+              if [ "$tag" != "Qt_$qt_series" ]; then
+                printf 'Lockstep drift: %s needs %s, lockstep Qt is %s (%s in carabiner packaging/lavender-lockstep.env)\n' "$rpm" "$tag" "$qt_series" "$QT_SERIES_VAR" >&2
                 bad=1
               fi
             done
