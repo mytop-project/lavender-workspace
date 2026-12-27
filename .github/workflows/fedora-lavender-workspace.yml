@@ -1,7 +1,7 @@
 name: Fedora Lavender workspace RPMs
 on:
   push:
-    branches: [unstable, "review/**"]
+    branches: [unstable]
   workflow_dispatch:
 
 permissions:
