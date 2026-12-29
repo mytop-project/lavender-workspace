@@ -6,6 +6,7 @@ set(kickerplugin_SRCS
     abstractentry.cpp
     abstractmodel.cpp
     actionlist.cpp
+    flatpakmanagement.cpp
     appentry.cpp
     appsmodel.cpp
     computermodel.cpp

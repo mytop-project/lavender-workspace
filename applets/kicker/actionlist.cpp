@@ -7,18 +7,22 @@
 
 #include "actionlist.h"
 #include "processrunner.h"
+#include "flatpakmanagement.h"
 
 #include <config-appstream.h>
 
 #include <QApplication>
-#include <QDesktopServices>
+#include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
+#include <QProcess>
 #include <QStandardPaths>
 
 #include <KApplicationTrader>
 #include <KFileUtils>
 #include <KIO/ApplicationLauncherJob>
 #include <KLocalizedString>
+#include <KPluginMetaData>
 #include <KNotificationJobUiDelegate>
 #include <KPropertiesDialog>
 #include <KProtocolInfo>
@@ -411,45 +415,105 @@ bool handleEditApplicationAction(const QString &actionId, const KService::Ptr &s
 Q_GLOBAL_STATIC(AppStream::Pool, appstreamPool)
 #endif
 
-QVariantList appstreamActions(const KService::Ptr &service)
+namespace
 {
-    Q_UNUSED(service)
-#ifdef HAVE_APPSTREAMQT
-    const KService::Ptr appStreamHandler = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/appstream"));
-
-    // Don't show action if we can't find any app to handle appstream:// URLs.
-    if (!appStreamHandler) {
+QString installedFlatpakRef(const KService::Ptr &service)
+{
+    const auto id = service->property<QString>(QStringLiteral("X-Flatpak"));
+    if (id.isEmpty()) {
         return {};
     }
-
-    QVariantMap appstreamAction = Kicker::createActionItem(i18nc("@action opens a software center with the application", "Uninstall or Manage Add-Ons…"),
-                                                           appStreamHandler->icon(),
-                                                           QStringLiteral("manageApplication"));
-    return {appstreamAction};
-#else
-    return {};
-#endif
+    const auto entry = service->entryPath();
+    const auto path = QDir::isAbsolutePath(entry) ? entry : QStandardPaths::locate(QStandardPaths::ApplicationsLocation, entry);
+    return FlatpakManagement::installedRef(path, id);
 }
 
-bool handleAppstreamActions(const QString &actionId, const KService::Ptr &service)
+QString permissionsLauncher()
 {
-    if (actionId != QLatin1String("manageApplication")) {
-        return false;
+    if (!KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), QStringLiteral("kcm_app-permissions")).isValid()) {
+        return {};
+    }
+    const auto lavender = QStandardPaths::findExecutable(QStringLiteral("lavender-settings-launch"));
+    return lavender.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("kcmshell6")) : lavender;
+}
+
+QUrl managementUrl(const KService::Ptr &service, const KService::Ptr &handler, const QString &ref)
+{
+    if (!handler) {
+        return {};
+    }
+    // Discover understands installed Flatpak refs even when AppStream metadata is missing.
+    if (!ref.isEmpty() && handler->storageId() == QLatin1String("org.kde.discover.urlhandler.desktop")) {
+        for (const auto &path : QCoreApplication::libraryPaths()) {
+            if (QFileInfo(path + QStringLiteral("/discover/flatpak-backend.so")).isFile()) {
+                return FlatpakManagement::flatpakUrl(ref);
+            }
+        }
+    }
+    // The generic AppStream route identifies a component, not a particular Flatpak deployment.
+    // A Flatpak launcher must not open a different installation or package origin.
+    if (!service->property<QString>(QStringLiteral("X-Flatpak")).isEmpty()) {
+        return {};
     }
 #ifdef HAVE_APPSTREAMQT
     if (!appstreamPool.exists()) {
         appstreamPool->load();
     }
-
     const auto components =
         appstreamPool->componentsByLaunchable(AppStream::Launchable::KindDesktopId, service->desktopEntryName() + QLatin1String(".desktop")).toList();
-    if (components.empty()) {
+    QStringList ids;
+    for (const auto &component : components) {
+        ids.append(component.id());
+    }
+    return FlatpakManagement::appstreamUrl(ids);
+#else
+    return {};
+#endif
+}
+}
+
+QVariantList appstreamActions(const KService::Ptr &service)
+{
+    if (!service || !service->isApplication()) {
+        return {};
+    }
+    const auto ref = installedFlatpakRef(service);
+    const auto handler = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/appstream"));
+    QVariantList actions;
+    if (!managementUrl(service, handler, ref).isEmpty()) {
+        actions << createActionItem(i18nc("@action opens a software center for the application", "View in Software Manager…"),
+                                    handler->icon(), QStringLiteral("manageApplication"));
+    }
+    if (!ref.isEmpty() && !permissionsLauncher().isEmpty()) {
+        actions << createActionItem(i18n("Application Permissions…"), QStringLiteral("preferences-system-application-permissions"),
+                                    QStringLiteral("manageApplicationPermissions"));
+    }
+    return actions;
+}
+
+bool handleAppstreamActions(const QString &actionId, const KService::Ptr &service)
+{
+    if (!service || !service->isApplication()) {
         return false;
     }
-    return QDesktopServices::openUrl(QUrl(QLatin1String("appstream://") + components[0].id()));
-#else
-    return false;
-#endif
+    if (actionId != QLatin1String("manageApplication") && actionId != QLatin1String("manageApplicationPermissions")) {
+        return false;
+    }
+    const auto ref = installedFlatpakRef(service);
+    if (actionId == QLatin1String("manageApplicationPermissions")) {
+        const auto launcher = permissionsLauncher();
+        return !ref.isEmpty() && !launcher.isEmpty()
+            && QProcess::startDetached(launcher, FlatpakManagement::permissionArguments(ref));
+    }
+    const auto handler = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/appstream"));
+    const auto url = managementUrl(service, handler, ref);
+    if (url.isEmpty()) {
+        return false;
+    }
+    auto *job = new KIO::ApplicationLauncherJob(handler);
+    job->setUrls({url});
+    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled));
+    return job->exec();
 }
 
 static QList<KServiceAction> additionalActions(const KService::Ptr &service)
