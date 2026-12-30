@@ -83,8 +83,9 @@ sort -u -o "$work/stock-provides" "$work/stock-provides"
 
 # shellcheck disable=SC2086
 apk add -X "$repo" "onii-rainbow-workspace=$pkgfull" "onii-rainbow-workspace-dev=$pkgfull"
+apk info -v | sort > "$work/installed-packages"
 for p in $ours; do
-    [ "$(apk info -v "$p" | head -1)" = "$p-$pkgfull" ] || fail "$p is not version $pkgfull"
+    grep -Fxq "$p-$pkgfull" "$work/installed-packages" || fail "$p is not version $pkgfull"
 done
 # shellcheck disable=SC2086
 for p in $stock_set; do apk info -e "$p" >/dev/null || fail "stock package $p was removed or replaced"; done
