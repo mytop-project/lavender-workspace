@@ -3,6 +3,16 @@ name: Alpine edge Rainbow workspace APKs
 on:
   push:
     branches: [unstable]
+  workflow_call:
+    inputs:
+      source:
+        description: Exact maintained Lavender source SHA
+        required: true
+        type: string
+      architecture:
+        description: Native package architecture (x86_64 or aarch64)
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       source:
@@ -19,21 +29,18 @@ concurrency:
 
 jobs:
   apk:
-    if: github.ref == 'refs/heads/unstable' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/review/'))
+    if: github.ref == 'refs/heads/unstable' || ((github.event_name == 'workflow_dispatch' || inputs.architecture != '') && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/review/'))
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ fromJSON(inputs.architecture == 'x86_64' && '["x86_64"]' || inputs.architecture == 'aarch64' && '["aarch64"]' || '["x86_64","aarch64"]') }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          repository: mytop-project/lavender-workspace
+          ref: ${{ inputs.architecture && inputs.source || github.sha }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
@@ -41,9 +48,12 @@ jobs:
       - name: Archive the exact selected source commit
         env:
           SOURCE_INPUT: ${{ inputs.source || github.sha }}
-          WORKFLOW_SHA: ${{ github.sha }}
+          WORKFLOW_SHA: ${{ inputs.architecture && inputs.source || github.sha }}
+          ARCH_INPUT: ${{ inputs.architecture }}
         run: |
           set -euo pipefail
+          case "$ARCH_INPUT" in ''|x86_64|aarch64) ;; *) echo "Unsupported package architecture"; exit 1;; esac
+          if [ -n "$ARCH_INPUT" ]; then [[ $SOURCE_INPUT =~ ^[0-9a-f]{40}$ ]]; fi
           test "$(git -C workflow rev-parse HEAD)" = "$WORKFLOW_SHA"
           # A branch name resolves through the fetched remote branches.
           ref=$SOURCE_INPUT
