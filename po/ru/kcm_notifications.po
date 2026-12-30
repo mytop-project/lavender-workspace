@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-desktop\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2026-01-13 08:43+0000\n"
-"PO-Revision-Date: 2026-01-22 19:32+0300\n"
+"POT-Creation-Date: 2026-06-06 00:45+0000\n"
+"PO-Revision-Date: 2026-11-30 07:54+0200\n"
 "Last-Translator: Alexander Yavorsky <kekcuha@gmail.com>\n"
 "Language-Team: Russian <kde-russian@lists.kde.ru>\n"
 "Language: ru\n"
@@ -19,12 +19,12 @@ msgstr ""
 "%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Lokalize 25.12.1\n"
 
-#: kcm.cpp:62
+#: kcm.cpp:64
 #, kde-format
 msgid "Toggle do not disturb"
 msgstr "Включение и отключение режима «Не беспокоить»"
 
-#: sourcesmodel.cpp:406
+#: sourcesmodel.cpp:404
 #, kde-format
 msgid "Other Applications"
 msgstr "Другие приложения"
@@ -60,12 +60,13 @@ msgstr "Настройка событий"
 msgid ""
 "This application does not support configuring notifications on a per-event "
 "basis"
-msgstr "Это приложение не поддерживает уведомления, основанные на событиях"
+msgstr ""
+"Это приложение не поддерживает настройку уведомлений для отдельных событий"
 
 #: ui/ApplicationConfiguration.qml:282
 #, kde-format
 msgid "Show a message in a pop-up"
-msgstr "Показать сообщение во всплывающем окне"
+msgstr "Показывать сообщение во всплывающем окне"
 
 #: ui/ApplicationConfiguration.qml:291
 #, kde-format
@@ -109,8 +110,8 @@ msgid ""
 "a standalone widget."
 msgstr ""
 "Не удалось обнаружить виджет «Уведомления», необходимый для вывода "
-"уведомлений. Убедитесь, что он используется в качестве системного лотка или "
-"в качестве отдельного виджета рабочего стола."
+"уведомлений. Убедитесь, что он включён в системном лотке или добавлен как "
+"отдельный виджет."
 
 #: ui/main.qml:107
 #, kde-format
@@ -278,22 +279,22 @@ msgctxt ""
 msgid "Application Notifications"
 msgstr "Уведомления приложений"
 
-#: ui/SourcesPage.qml:104
+#: ui/SourcesPage.qml:108
 #, kde-format
 msgid "Applications"
 msgstr "Приложения"
 
-#: ui/SourcesPage.qml:105
+#: ui/SourcesPage.qml:109
 #, kde-format
 msgid "System Services"
 msgstr "Системные службы"
 
-#: ui/SourcesPage.qml:153
+#: ui/SourcesPage.qml:157
 #, kde-format
 msgid "No application or event matches your search term"
 msgstr "Не найдено приложений или событий, соответствующих запросу"
 
-#: ui/SourcesPage.qml:177
+#: ui/SourcesPage.qml:181
 #, kde-format
 msgid ""
 "Select an application from the list to configure its notification settings "

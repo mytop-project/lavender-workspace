@@ -3,13 +3,13 @@
 #
 # Zlatko Popov <zlatkopopov@fsa-bg.org>, 2006, 2007, 2008.
 # Yasen Pramatarov <yasen@lindeas.com>, 2011.
-# SPDX-FileCopyrightText: 2022, 2024 Mincho Kondarev <mkondarev@yahoo.de>
+# SPDX-FileCopyrightText: 2022, 2024, 2026 Mincho Kondarev <mkondarev@yahoo.de>
 msgid ""
 msgstr ""
 "Project-Id-Version: kfontinst\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2026-01-08 00:45+0000\n"
-"PO-Revision-Date: 2024-11-10 15:01+0100\n"
+"POT-Creation-Date: 2026-11-08 00:16+0000\n"
+"PO-Revision-Date: 2026-11-20 13:51+0100\n"
 "Last-Translator: Mincho Kondarev <mkondarev@yahoo.de>\n"
 "Language-Team: Bulgarian <kde-i18n-doc@kde.org>\n"
 "Language: bg\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Lokalize 24.11.70\n"
+"X-Generator: Lokalize 26.08.3\n"
 
 #, kde-format
 msgctxt "NAME OF TRANSLATORS"
@@ -56,18 +56,18 @@ msgstr "Обикновен инсталатор на шрифтове"
 #: apps/Installer.cpp:117 apps/Printer.cpp:327
 #, kde-format
 msgid "(C) Craig Drummond, 2007"
-msgstr "(c) Craig Drummond, 2007"
+msgstr "(C) Craig Drummond, 2007"
 
 #: apps/Installer.cpp:124
 #, kde-format
 msgid "Makes the dialog transient for a window specified by windowHandle"
 msgstr ""
-"Прави диалоговия прозорец преходен за прозорец, определен от windowHandle"
+"Настройване на диалога като преходен за прозореца, указан от windowHandle"
 
 #: apps/Installer.cpp:127
 #, kde-format
 msgid "URL to install"
-msgstr "Инсталиране в"
+msgstr "URL за инсталиране"
 
 #: apps/Printer.cpp:239
 #, kde-format
@@ -87,17 +87,18 @@ msgstr "Печат на шрифтове"
 #: apps/Printer.cpp:325
 #, kde-format
 msgid "Simple font printer"
-msgstr "Обикновен печат на шрифтове"
+msgstr "Опростен принтер на шрифтове"
 
 #: apps/Printer.cpp:333
 #, kde-format
 msgid "Makes the dialog transient for an X app specified by winid"
-msgstr "Прозорецът става вътрешен за програмата, зададена с winid"
+msgstr ""
+"Настройване на диалога като преходен за X приложение, зададено от winid"
 
 #: apps/Printer.cpp:335
 #, kde-format
 msgid "Size index to print fonts"
-msgstr "Индекс с размера на шрифтовете"
+msgstr "Индекс на размера за отпечатване на шрифтове"
 
 #: apps/Printer.cpp:339
 #, kde-format
@@ -105,28 +106,28 @@ msgid ""
 "Font to print, specified as \"Family,Style\" where Style is a 24-bit decimal "
 "number composed as: <weight><width><slant>"
 msgstr ""
-"Шрифт за печат, посочен като  \"Семейство, стил \", където Стил е 24-битов "
-"десетичен знак, съставен като: <weight ><width><slant>"
+"Шрифт за печат, зададен като „Семейство,Стил“, където Стил е 24-битово "
+"десетично число, съставено от: <weight><width><slant>"
 
 #: apps/Printer.cpp:342
 #, kde-format
 msgid "File containing list of fonts to print"
-msgstr "Файл, съдържащ списък с шрифтове за печат"
+msgstr "Файл със списъка с шрифтове за печат"
 
 #: apps/Printer.cpp:344
 #, kde-format
 msgid "Remove file containing list of fonts to print"
-msgstr "Премахване на файла, съдържащ списък с шрифтове за печат"
+msgstr "Премахване на файла със списъка за печат на шрифтове"
 
 #: apps/Viewer.cpp:50
 #, kde-format
 msgid "Open an existing font file"
-msgstr "Отваряне на съществуващ шрифтов файл"
+msgstr "Отваряне на съществуващ файл за шрифт"
 
 #: apps/Viewer.cpp:51
 #, kde-format
 msgid "Print font preview"
-msgstr "Предварителен преглед на шрифт"
+msgstr "Отпечатване на предварителен преглед на шрифта"
 
 #: apps/Viewer.cpp:68
 #, kde-format
@@ -136,7 +137,7 @@ msgstr "Избор на шрифт за преглед"
 #: apps/Viewer.cpp:108
 #, kde-format
 msgid "URL to open"
-msgstr "Адрес за отваряне"
+msgstr "URL за отваряне"
 
 #: apps/Viewer.cpp:150
 #, kde-format
@@ -146,12 +147,12 @@ msgstr "Преглед на шрифтове"
 #: apps/Viewer.cpp:152
 #, kde-format
 msgid "Simple font viewer"
-msgstr "Семпъл визуализатор на шрифтове"
+msgstr "Опростен визуализатор на шрифтове"
 
 #: apps/Viewer.cpp:154
 #, kde-format
 msgid "(C) Craig Drummond, 2004-2007"
-msgstr "(c) Craig Drummond, 2004-2007"
+msgstr "(C) Craig Drummond, 2004-2007"
 
 #: kcmfontinst/DuplicatesDialog.cpp:49
 #, kde-format
@@ -593,17 +594,17 @@ msgstr "Ядрото блокира, но беше презаредено. Оп�
 msgid "<h3>Error</h3>"
 msgstr "<h3>Грешка3</h3>"
 
-#: kcmfontinst/JobRunner.cpp:692
+#: kcmfontinst/JobRunner.cpp:693
 #, kde-format
 msgid "Failed to download <i>%1</i>"
 msgstr "Грешка при изтегляне на <i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:694
+#: kcmfontinst/JobRunner.cpp:695
 #, kde-format
 msgid "System backend died. Please try again.<br><i>%1</i>"
 msgstr "Системният бекенд блокира. Опитайте отново.<br><i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:696
+#: kcmfontinst/JobRunner.cpp:697
 #, kde-format
 msgid ""
 "<i>%1</i> is a bitmap font, and these have been disabled on your system."
@@ -611,7 +612,7 @@ msgstr ""
 "<i>%1 </i> е растерен шрифт,а тези шрифтове са деактивирани във вашата "
 "система."
 
-#: kcmfontinst/JobRunner.cpp:698
+#: kcmfontinst/JobRunner.cpp:699
 #, kde-format
 msgid ""
 "<i>%1</i> contains the font <b>%2</b>, which is already installed on your "
@@ -620,47 +621,47 @@ msgstr ""
 "<i>%1 </i> съдържа шрифта <b>%2 </b>, който вече е инсталиран на вашата "
 "система."
 
-#: kcmfontinst/JobRunner.cpp:700
+#: kcmfontinst/JobRunner.cpp:701
 #, kde-format
 msgid "<i>%1</i> is not a font."
 msgstr "<i>%1</i> не е шрифт."
 
-#: kcmfontinst/JobRunner.cpp:702
+#: kcmfontinst/JobRunner.cpp:703
 #, kde-format
 msgid "Could not remove all files associated with <i>%1</i>"
 msgstr "Неуспешно премахване на всички файлове, свързани с <i>%1 </i>"
 
-#: kcmfontinst/JobRunner.cpp:704
+#: kcmfontinst/JobRunner.cpp:705
 #, kde-format
 msgid "Failed to start the system daemon.<br><i>%1</i>"
 msgstr "Грешка при зареждане на системния демон.<br><i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:707 kio/KioFonts.cpp:719
+#: kcmfontinst/JobRunner.cpp:708 kio/KioFonts.cpp:719
 #, kde-format
 msgid "<i>%1</i> already exists."
 msgstr "<i>%1</i> вече съществува."
 
-#: kcmfontinst/JobRunner.cpp:710
+#: kcmfontinst/JobRunner.cpp:711
 #, kde-format
 msgid "<i>%1</i> does not exist."
 msgstr "<i>%1</i> не съществува."
 
-#: kcmfontinst/JobRunner.cpp:712
+#: kcmfontinst/JobRunner.cpp:713
 #, kde-format
 msgid "Permission denied.<br><i>%1</i>"
 msgstr "Достъпът е отказан.<br><i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:714
+#: kcmfontinst/JobRunner.cpp:715
 #, kde-format
 msgid "Unsupported action.<br><i>%1</i>"
 msgstr "Неподдържано действие.<br><i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:716
+#: kcmfontinst/JobRunner.cpp:717
 #, kde-format
 msgid "Authentication failed.<br><i>%1</i>"
 msgstr "Грешка при идентификацията.<br><i>%1</i>"
 
-#: kcmfontinst/JobRunner.cpp:718
+#: kcmfontinst/JobRunner.cpp:719
 #, kde-format
 msgid "Unexpected error while processing: <i>%1</i>"
 msgstr "Неочаквана грешка при обработката: <i>%1</i>"
@@ -772,7 +773,7 @@ msgstr "Няма нищо за изтриване"
 #: kcmfontinst/KCmFontInst.cpp:612
 #, kde-format
 msgid "<p>Do you really want to delete</p><p>'<b>%1</b>'?</p>"
-msgstr "<p>Сигурни ли сте, че искате изтриване на  <b>%1</b>?</p>"
+msgstr "<p>Сигурни ли сте, че искате изтриване на </p><p> „<b>%1</b>“?</p>"
 
 #: kcmfontinst/KCmFontInst.cpp:615
 #, kde-format
@@ -1543,17 +1544,17 @@ msgstr "Категория"
 msgid "UCS-4"
 msgstr "UCS-4"
 
-#: viewpart/CharTip.cpp:157
+#: viewpart/CharTip.cpp:158
 #, kde-format
 msgid "UTF-16"
 msgstr "UTF-16"
 
-#: viewpart/CharTip.cpp:168
+#: viewpart/CharTip.cpp:169
 #, kde-format
 msgid "UTF-8"
 msgstr "UTF-8"
 
-#: viewpart/CharTip.cpp:185
+#: viewpart/CharTip.cpp:186
 #, kde-format
 msgid "XML Decimal Entity"
 msgstr "Десетичен указател към знак в XML"
@@ -1578,12 +1579,12 @@ msgstr "Промяна на текста…"
 msgid "Could not read font."
 msgstr "Шрифтът не може да бъде прочетен."
 
-#: viewpart/FontViewPart.cpp:403
+#: viewpart/FontViewPart.cpp:395
 #, kde-format
 msgid "Preview String"
 msgstr "Низ за преглед"
 
-#: viewpart/FontViewPart.cpp:403
+#: viewpart/FontViewPart.cpp:395
 #, kde-format
 msgid "Please enter new string:"
 msgstr "Въведете нов низ за преглед:"

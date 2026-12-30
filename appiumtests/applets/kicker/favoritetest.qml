@@ -7,7 +7,7 @@
 import QtQuick
 import QtTest
 import org.kde.plasma.workspace.dbus as DBus
-import org.kde.plasma.private.kicker as Kicker
+import com.oniimediaworks.rainbow.kicker as Kicker
 
 TestCase {
     id: root
@@ -86,6 +86,7 @@ TestCase {
             required property var model
             width: parent.width
             text: model.compactNameWrapped ?? model.compactName ?? model.displayWrapped ?? model.display
+            textFormat: Text.PlainText
         }
     }
 }

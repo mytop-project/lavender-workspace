@@ -1,9 +1,6 @@
 # Lavender workspace, installed beside stock KDE Plasma
 
-`lavender-workspace.spec` rebuilds the Fedora 45 Plasma Workspace sources
-(6.8.3 and 6.8.4 source RPMs, checksums in `build-lavender-rpms.sh`) with the
-Mytop source patch (`lavender-workspace-mytop.patch`) and ships only the
-pieces the patch changes, each as its own package under `/usr/lib/lavender`.
+`lavender-workspace.spec` builds the exact maintained Lavender source revision as an immutable Git archive. The source tree declares its Plasma baseline; Fedora 45 stock SRPMs provide build dependency metadata and stock overlap evidence only. Lavender ships its own shell and libraries under `/usr/lib/lavender`. No product source patches are applied during packaging.
 The earlier overlay kept Fedora's package names and paths, so installing it
 replaced stock Plasma. The repository name lives in `lavender-repo.conf` only.
 
@@ -24,7 +21,7 @@ Rule (Mech, 2026-12-21): "Our libraries need to namespace differently, even if t
 code with only a single line changed." The libraries are shared by Lavender and Lilac, so they use
 the shared environment name, `com.oniimediaworks.rainbow`.
 
-`lavender-workspace-rainbow-names.patch` (applied after the Mytop patch) gives every forked piece
+The maintained source tree gives every forked piece
 its own name (Lavender-only pieces, such as applets and the shell package, use `com.oniimediaworks.lavender`): sonames (`librainbow-workspace.so.1`, `librainbow-taskmanager.so.1`), CMake packages
 (`RainbowWorkspace`, `RainbowTaskManager`, targets `Rainbow::Workspace`, `Rainbow::TaskManager`), C++
 names (the `TaskManager` namespace becomes `RainbowTaskManager`; libkworkspace's exported classes get a

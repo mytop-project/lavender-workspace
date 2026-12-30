@@ -4,25 +4,28 @@
 set -euo pipefail
 
 if [[ ${GITHUB_ACTIONS:-} != true ]] ||
-    [[ ${GITHUB_REF:-} != refs/heads/unstable && ${GITHUB_REF:-} != refs/heads/develop && ${GITHUB_REF:-} != refs/heads/review/* ]] ||
+    [[ ${GITHUB_REF:-} != refs/heads/unstable &&
+       ( ${GITHUB_EVENT_NAME:-} != workflow_dispatch || ${GITHUB_REF:-} != refs/heads/* ||
+         ${GITHUB_REF:-} == refs/heads/main || ${GITHUB_REF:-} == refs/heads/review/* ) ]] ||
     [[ $(rpm -E '%fedora') != 45 || $(uname -m) != x86_64 ]]; then
-    printf '%s\n' 'Lavender workspace builds run only on Unstable, develop or a review branch in the Fedora 45 x86_64 workflow.' >&2
+    printf '%s\n' 'Lavender workspace builds run on unstable or a manually selected maintained source branch in the Fedora 45 x86_64 workflow.' >&2
     exit 1
 fi
 
-version=${UPSTREAM_VERSION:?UPSTREAM_VERSION required}
-# Source RPM release and SHA-256 for each supported Fedora 45 Plasma release.
+checkout=${1:?Maintained source checkout required}
+repository=${2:?Repository output directory required}
+revision=${PACKAGING_REV:?Exact workflow source commit required}
+test "$(git -C "$checkout" rev-parse HEAD)" = "$revision"
+packaging=$checkout/packaging/fedora45
+IFS=$'\t' read -r version expected_repos qt_series_var < <(bash "$packaging/source-version.sh" "$checkout" "$revision")
+test "$version" = "${UPSTREAM_VERSION:?Selected source version required}"
+test "$expected_repos" = "${FEDORA_REPOS:?Selected Fedora repositories required}"
+# Stock RPMs are dependency metadata and overlap evidence only, never product sources.
 case $version in
     6.8.3) release=1.fc45; sha256=6955448abcf4bc28e818bacdf1339e9ecc427920fe1bf55e148d55c8c77eb1e1 ;;
     6.8.4) release=1.fc45; sha256=0aebe770d1668a44189220ffff3026b82a91e5e9b281ca8986a739ccffbc7201 ;;
     *) printf 'Unsupported Plasma release %s\n' "$version" >&2; exit 1 ;;
 esac
-
-checkout=${1:?Packaging checkout required}
-repository=${2:?Repository output directory required}
-test "$(git -C "$checkout" rev-parse HEAD)" = "${PACKAGING_REV:?}"
-packaging=$checkout/packaging/fedora45
-. "$packaging/lavender-repo.conf"
 
 work=$(mktemp -d "${RUNNER_TEMP:?}/lavender-rpm.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -32,23 +35,29 @@ koji=https://kojipkgs.fedoraproject.org/packages/plasma-workspace/$version/$rele
 curl --fail --silent --show-error --location --retry 3 \
     "$koji/src/plasma-workspace-$version-$release.src.rpm" -o "$work/stock.src.rpm"
 printf '%s  %s\n' "$sha256" "$work/stock.src.rpm" | sha256sum --check
-(cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames)
-cp "$work/srpm/plasma-workspace-$version.tar.xz" "$top/SOURCES/"
-cp "$packaging/lavender-workspace-mytop.patch" "$top/SOURCES/"
-cp "$packaging/lavender-workspace-rainbow-names.patch" "$top/SOURCES/"
-cp "$packaging/lavender-extras/lavender-screensaver-bridge" "$top/SOURCES/"
+# Extract only the stock spec's dependency declarations. The stock tarball is
+# not extracted, staged, or built.
+(cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames 'plasma-workspace.spec')
+source_archive="$top/SOURCES/lavender-workspace-$version.tar.xz"
+# Commit-bound archive excludes every untracked build artifact and dirty working file.
+git -C "$checkout" archive --format=tar --prefix="lavender-workspace-$version/" "$revision" | xz -T1 -6 > "$source_archive"
+source_sha=$(sha256sum "$source_archive" | cut -d' ' -f1)
+# Prove that the archive contains the declared maintained source, not stock files.
+tar -xOf "$source_archive" "lavender-workspace-$version/CMakeLists.txt" > "$work/archive-CMakeLists.txt"
+git -C "$checkout" show "$revision:CMakeLists.txt" | cmp - "$work/archive-CMakeLists.txt"
+git -C "$checkout" show "$revision:packaging/fedora45/lavender-extras/lavender-screensaver-bridge" > "$top/SOURCES/lavender-screensaver-bridge"
 # The Fedora spec is the single source of the build dependencies.
 grep -E '^BuildRequires:' "$work/srpm/plasma-workspace.spec" > "$top/SOURCES/fedora-buildrequires.inc"
 # Inline the dependency list so `dnf builddep --spec` needs no rpmbuild directories.
 sed -e "s/^Version:        .*/Version:        $version/" \
     -e "/^%include .*fedora-buildrequires.inc/{r $top/SOURCES/fedora-buildrequires.inc" -e d -e '}' \
-    "$packaging/lavender-workspace.spec" > "$top/SPECS/lavender-workspace.spec"
+    <(git -C "$checkout" show "$revision:packaging/fedora45/lavender-workspace.spec") > "$top/SPECS/lavender-workspace.spec"
 grep -c '^BuildRequires:' "$top/SPECS/lavender-workspace.spec"
 if grep -q '^%include' "$top/SPECS/lavender-workspace.spec"; then echo 'unresolved %include' >&2; exit 1; fi
 
 dnf5 -y install kf6-rpm-macros systemd-rpm-macros cmake gcc-c++ ninja-build
 dnf5 -y builddep --spec "$top/SPECS/lavender-workspace.spec"
-rpmbuild -bb --define "_topdir $top" --define "lavender_workspace_url https://github.com/$LAVENDER_WORKSPACE_REPO" --define "lavender_build ${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}" \
+rpmbuild -bb --define "_topdir $top" --define "lavender_workspace_url https://github.com/${GITHUB_REPOSITORY:?}/tree/$revision" --define "lavender_build ${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}" \
     "$top/SPECS/lavender-workspace.spec"
 cp "$top"/RPMS/*/lavender-*.rpm "$repository/"
 createrepo_c "$repository"
@@ -125,4 +134,8 @@ if dnf5 -y install "plasma-workspace-$version" "plasma-desktop-$version" "libpla
 else
     echo "Fedora repositories no longer carry stock Plasma $version; install check skipped (file and provides overlap checked above)."
 fi
-printf 'upstream %s\nlavender-workspace-packaging %s\n' "$version" "$PACKAGING_REV" > "$repository/source-revisions.txt"
+printf 'source-version %s\nlavender-workspace-source %s\nsource-archive-sha256 %s\nfedora-repositories %s\nqt-lockstep-variable %s\n' \
+    "$version" "$revision" "$source_sha" "$expected_repos" "$qt_series_var" > "$repository/source-revisions.txt"
+for rpm in "$repository"/*.rpm; do
+    test "$(rpm -qp --qf '%{URL}' "$rpm")" = "https://github.com/$GITHUB_REPOSITORY/tree/$revision"
+done

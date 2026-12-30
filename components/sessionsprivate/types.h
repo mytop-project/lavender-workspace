@@ -13,5 +13,5 @@
 struct SessionManagementForeign {
     Q_GADGET
     QML_NAMED_ELEMENT(SessionManagement)
-    QML_FOREIGN(SessionManagement)
+    QML_FOREIGN(RainbowSessionManagement)
 };

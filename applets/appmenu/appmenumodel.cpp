@@ -12,6 +12,7 @@
 #include <QDBusServiceWatcher>
 #include <QGuiApplication>
 #include <QMenu>
+#include <QWindow>
 
 // Includes for the menu search.
 #include <KLocalizedString>
@@ -43,7 +44,7 @@ AppMenuModel::AppMenuModel(QObject *parent)
     , m_tasksModel(new TaskManager::TasksModel(this))
     , m_serviceWatcher(new QDBusServiceWatcher(this))
 {
-    m_tasksModel->setFilterByScreen(true);
+    m_tasksModel->setFilterByScreen(!m_allScreens);
     connect(m_tasksModel, &TaskManager::TasksModel::activeTaskChanged, this, &AppMenuModel::onActiveWindowChanged);
     connect(m_tasksModel,
             &TaskManager::TasksModel::dataChanged,
@@ -87,26 +88,28 @@ AppMenuModel::AppMenuModel(QObject *parent)
 
         m_searchMenu.reset(new QMenu);
         auto searchAction = new QWidgetAction(this);
-        auto searchBar = new QLineEdit;
-        searchBar->setClearButtonEnabled(true);
-        searchBar->setPlaceholderText(i18n("Search…"));
-        searchBar->setMinimumWidth(200);
-        searchBar->setContentsMargins(4, 4, 4, 4);
-        connect(m_tasksModel, &TaskManager::TasksModel::activeTaskChanged, searchBar, [searchBar]() {
-            searchBar->setText(QString());
+        m_searchBar = new QLineEdit;
+        m_searchBar->setClearButtonEnabled(true);
+        m_searchBar->setPlaceholderText(i18n("Search…"));
+        m_searchBar->setMinimumWidth(200);
+        m_searchBar->setContentsMargins(4, 4, 4, 4);
+        m_searchBar->installEventFilter(this);
+        connect(m_tasksModel, &TaskManager::TasksModel::activeTaskChanged, m_searchBar, [this]() {
+            m_searchBar->setText(QString());
         });
-        connect(searchBar, &QLineEdit::textChanged, this, [searchBar, this]() mutable {
-            insertSearchActionsIntoMenu(searchBar->text());
+        connect(m_searchBar, &QLineEdit::textChanged, this, [this]() mutable {
+            insertSearchActionsIntoMenu(m_searchBar->text());
         });
-        connect(searchBar, &QLineEdit::returnPressed, this, [this]() mutable {
+        connect(m_searchBar, &QLineEdit::returnPressed, this, [this]() mutable {
             if (!m_currentSearchActions.empty()) {
                 m_currentSearchActions.constFirst()->trigger();
             }
         });
-        connect(this, &AppMenuModel::modelNeedsUpdate, searchBar, [this, searchBar]() mutable {
-            insertSearchActionsIntoMenu(searchBar->text());
+        connect(this, &AppMenuModel::modelNeedsUpdate, m_searchBar, [this]() mutable {
+            insertSearchActionsIntoMenu(m_searchBar->text());
         });
-        searchAction->setDefaultWidget(searchBar);
+
+        searchAction->setDefaultWidget(m_searchBar);
         m_searchMenu->addAction(searchAction);
         m_searchMenu->addSeparator();
         m_searchAction->setMenu(m_searchMenu.get());
@@ -127,6 +130,22 @@ void AppMenuModel::setMenuAvailable(bool set)
         setVisible(true);
         Q_EMIT menuAvailableChanged();
     }
+}
+
+bool AppMenuModel::allScreens() const
+{
+    return m_allScreens;
+}
+
+void AppMenuModel::setallScreens(bool allScreens)
+{
+    if (m_allScreens == allScreens) {
+        return;
+    }
+
+    m_allScreens = allScreens;
+    m_tasksModel->setFilterByScreen(!m_allScreens);
+    Q_EMIT allScreensChanged();
 }
 
 bool AppMenuModel::visible() const
@@ -227,6 +246,15 @@ QList<QAction *> AppMenuModel::flatActionList()
         }
     }
     return ret;
+}
+
+bool AppMenuModel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_searchBar.get() && event->type() == QEvent::Show) {
+        m_searchBar->setFocus(Qt::PopupFocusReason);
+        m_searchBar->selectAll();
+    }
+    return QAbstractListModel::eventFilter(watched, event);
 }
 
 QVariant AppMenuModel::data(const QModelIndex &index, int role) const

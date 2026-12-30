@@ -8,15 +8,28 @@
 
 #include "kworkspace_export.h"
 #include <QObject>
+#include <qqmlregistration.h>
 
 /**
- * Public facing API for SessionManagement
+    Public facing API for SessionManagement
+
+    May be used from QML as well.
+
+    \qml
+        import QtQuick
+        import com.oniimediaworks.rainbow.workspace as KWorkspace
+        Text {
+            readonly property KWorkspace.SessionManagement sessionManagement: KWorkspace.SessionManagement {}
+            text: sessionManagement.canShutdown ? "Can shutdown" : "Cannot shutdown"
+        }
+    \endqml
  */
 class KWORKSPACE_EXPORT SessionManagement : public QObject
 {
     Q_OBJECT
+    // Named explicitly: the class is renamed to RainbowSessionManagement by a compile definition.
+    QML_NAMED_ELEMENT(SessionManagement)
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
-
     Q_PROPERTY(bool canShutdown READ canShutdown NOTIFY canShutdownChanged)
     Q_PROPERTY(bool canReboot READ canReboot NOTIFY canRebootChanged)
     Q_PROPERTY(bool canLogout READ canLogout NOTIFY canLogoutChanged)

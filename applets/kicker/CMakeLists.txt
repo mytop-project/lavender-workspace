@@ -14,6 +14,7 @@ set(kickerplugin_SRCS
     draghelper.cpp
     simplefavoritesmodel.cpp
     kastatsfavoritesmodel.cpp
+    launchertheme.h
     fileentry.cpp
     forwardingmodel.cpp
     placeholdermodel.cpp
@@ -27,7 +28,6 @@ set(kickerplugin_SRCS
     submenu.cpp
     systementry.cpp
     systemmodel.cpp
-    systemsettings.cpp
     wheelinterceptor.cpp
     windowsystem.cpp
     funnelmodel.cpp
@@ -46,7 +46,7 @@ qt_add_dbus_interface(kickerplugin_SRCS ${CMAKE_SOURCE_DIR}/krunner/dbus/org.kde
 qt_add_dbus_interface(kickerplugin_SRCS ${CMAKE_SOURCE_DIR}/ksmserver/org.kde.KSMServerInterface.xml ksmserver_interface)
 
 ecm_add_qml_module(kickerplugin
-    URI "org.kde.plasma.private.kicker"
+    URI "com.oniimediaworks.rainbow.kicker"
     VERSION 0.1
     SOURCES ${kickerplugin_SRCS}
     DEPENDENCIES QtCore QtQuick org.kde.plasma.core
@@ -74,20 +74,18 @@ target_link_libraries(kickerplugin PRIVATE
                       KF6::KIOFileWidgets
                       KF6::Notifications
                       Plasma::PlasmaQuick
+                      Plasma::Plasma
                       KF6::Runner
                       KF6::Service
                       KF6::WindowSystem
                       Wayland::Client
                       PW::KWorkspace)
 
-if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
-    set(private_code_option  "PRIVATE_CODE")
-endif()
 qt_generate_wayland_protocol_client_sources(kickerplugin
+    PRIVATE_CODE
     FILES
         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
         "${CMAKE_CURRENT_SOURCE_DIR}/mytop-shell-lock-v1.xml"
-    ${private_code_option}
 )
 
 if (${HAVE_APPSTREAMQT})

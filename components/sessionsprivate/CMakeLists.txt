@@ -8,7 +8,7 @@ qt_add_dbus_interface(sessionsprivateplugin_SRCS ${SCREENSAVER_DBUS_INTERFACE} s
 kconfig_add_kcfg_files(sessionsprivateplugin_SRCS kscreensaversettings.kcfgc)
 
 ecm_add_qml_module(sessionsprivateplugin
-    URI "org.kde.plasma.private.sessions"
+    URI "com.oniimediaworks.rainbow.sessions"
     VERSION 2.0
     GENERATE_PLUGIN_SOURCE
     DEPENDENCIES QtCore

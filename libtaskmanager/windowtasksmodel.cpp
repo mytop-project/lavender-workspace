@@ -9,9 +9,6 @@
 #include <config-X11.h>
 
 #include "waylandtasksmodel.h"
-#if HAVE_X11
-#include "xwindowtasksmodel.h"
-#endif
 
 #include <KWindowSystem>
 
@@ -56,9 +53,9 @@ WindowTasksModel::Private::~Private()
 
 void WindowTasksModel::Private::initSourceTasksModel()
 {
-    if (!sourceTasksModel && KWindowSystem::isPlatformWayland()) {
+    if (!sourceTasksModel) {
 #if defined(MYTOP_WLR_TASKS)
-        if (qEnvironmentVariableIntValue("MYTOP_PLASMA_WLR_TASKS") == 1) {
+        if (qEnvironmentVariableIntValue("MYTOP_LAVENDER_WLR_TASKS") == 1) {
             sourceTasksModel = createMytopWindowTasksModel();
         } else
 #endif
@@ -66,12 +63,6 @@ void WindowTasksModel::Private::initSourceTasksModel()
             sourceTasksModel = new WaylandTasksModel();
         }
     }
-
-#if HAVE_X11
-    if (!sourceTasksModel && KWindowSystem::isPlatformX11()) {
-        sourceTasksModel = new XWindowTasksModel();
-    }
-#endif
 
     q->setSourceModel(sourceTasksModel);
 }

@@ -1,7 +1,7 @@
 # Lavender's workspace pieces, installed beside stock KDE Plasma.
 #
-# This spec builds the Fedora plasma-workspace sources with the Mytop source
-# patch, then ships only the five patched pieces, under a private prefix:
+# This spec builds the exact maintained Lavender source revision, then ships
+# the five workspace pieces under a private prefix:
 #
 #   lavender-shell            plasmashell, lock/logout applet   shell/, applets/lock_logout/
 #   lavender-libkworkspace    librainbow-workspace + QML        libkworkspace/, components/sessionsprivate/
@@ -9,11 +9,11 @@
 #   lavender-kicker-plugin    Rainbow kicker QML module         applets/kicker/
 #   lavender-workspace-devel  headers and CMake packages for the Rainbow libraries
 #
-# Every library, QML module, CMake package and applet here has its own Rainbow name
+# Every forked library, QML module, CMake package and applet here has its own Rainbow name
 # (com.oniimediaworks.rainbow, shared by Lavender and Lilac), even where the code is KDE's
 # with one line changed, so KDE and Lavender coexist on one install (tracker #1013).
-# lavender-workspace-rainbow-names.patch does the renames; the overlap check in
-# build-lavender-rpms.sh proves no name is shared with stock Plasma.
+# The maintained source tree owns the names; build-lavender-rpms.sh proves
+# no name is shared with stock Plasma.
 #
 # Each piece is its own package at its stock-relative path under the prefix.
 # To swap another stock piece for a Lavender fork, add a package that installs
@@ -30,7 +30,6 @@
 # generated from it by the build script, so they never drift).
 
 %global lavender_prefix /usr/lib/lavender
-%global stock_source    plasma-workspace
 
 # The payload is not a system library directory: no soname Provides, no
 # build-id links (they live in a shared tree), no debuginfo subpackages.
@@ -48,9 +47,7 @@ Release:        1.lavender.%{?lavender_build}%{!?lavender_build:1}%{?dist}
 License:        BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-only AND LGPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND LGPL-3.0-only AND LGPL-3.0-or-later AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only) AND MIT
 URL:            %{?lavender_workspace_url}%{!?lavender_workspace_url:https://example.invalid/lavender-workspace}
 
-Source0:        %{stock_source}-%{version}.tar.xz
-Patch108:       lavender-workspace-mytop.patch
-Patch109:       lavender-workspace-rainbow-names.patch
+Source0:        %{name}-%{version}.tar.xz
 Source1:        lavender-screensaver-bridge
 
 BuildRequires:  wayland-protocols-devel >= 1.42
@@ -64,8 +61,8 @@ Requires:       lavender-kicker-plugin = %{version}-%{release}
 Requires:       lavender-screensaver-bridge = %{version}-%{release}
 
 %description
-Meta package for Lavender's own workspace pieces, built from KDE Plasma
-Workspace sources with the Mytop patch and installed under %{lavender_prefix}.
+Meta package for Lavender's own maintained workspace source fork, built
+from its exact Git revision and installed under %{lavender_prefix}.
 Stock KDE Plasma is consumed as installed and is not touched. KDE Plasma
 retains its upstream credits and licensing.
 
@@ -129,7 +126,7 @@ each request on to Power Devil's inhibitions, because Lavender has no screen
 locker hosted inside its compositor to answer it.
 
 %prep
-%autosetup -p1 -n %{stock_source}-%{version}
+%setup -q -n %{name}-%{version}
 
 %build
 %cmake_kf6 \

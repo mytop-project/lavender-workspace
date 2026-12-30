@@ -53,6 +53,18 @@ Item {
 
     property int firstDay: new Date(showDate.getFullYear(), showDate.getMonth(), 1).getDay()
     property alias today: calendarBackend.today
+    // Used to move the selection along with today at midnight, unless the user selected another day
+    property date previousToday
+
+    onTodayChanged: {
+        if (root.currentDate.toDateString() === root.previousToday.toDateString()
+                && root.today.toDateString() !== root.previousToday.toDateString()) {
+            root.currentDate = root.today;
+            root.currentDateAuxilliaryText = root.todayAuxilliaryText;
+        }
+        root.previousToday = root.today;
+    }
+
     property bool showWeekNumbers: false
 
     // properties for communicating with the digital clock applet
@@ -69,10 +81,13 @@ Item {
     property alias cellHeight: mainDaysCalendar.cellHeight
     readonly property alias daysModel: calendarBackend.daysModel
 
-    KeyNavigation.up: viewHeader.previousButton
+    Keys.onUpPressed: event => {
+        viewHeader.previousButton.forceActiveFocus(Qt.BacktabFocusReason)
+    }
     // The view can have no highlighted item, so always highlight the first item
     Keys.onDownPressed: event => {
-        (swipeView.currentItem as InfiniteList).focusFirstCellOfView();
+        const infList = swipeView.currentItem as InfiniteList
+        infList.focusFirstCellOfView();
     }
 
     function isToday(date: date): bool {
@@ -245,6 +260,7 @@ Item {
         anchors.top: parent.top
         swipeView: swipeView
         monthViewRoot: root
+        KeyNavigation.down: (swipeView?.currentItem as InfiniteList)?.currentItem ?? null
     }
 
     PlasmaComponents.SwipeView {
@@ -273,7 +289,7 @@ Item {
             Keys.upPressed(event);
         }
         Keys.onUpPressed: event => {
-            viewHeader.tabBar.currentItem.forceActiveFocus(Qt.BacktabFocusReason);
+            viewHeader.tabBar.focusFirstButton()
         }
 
         onCurrentIndexChanged: if (currentIndex > 1) {
@@ -370,7 +386,10 @@ Item {
 
                 onActivated: (index, date, item) => {
                     const rowNumber = Math.floor(index / root.columns);
-                    root.currentDate = new Date(date.yearNumber, date.monthNumber - 1, date.dayNumber)
+                    // Don't use new Date(year, month, day), it maps years 0-99 to 1900-1999
+                    const selectedDate = new Date(2000, 0, 1);
+                    selectedDate.setFullYear(date.yearNumber, date.monthNumber - 1, date.dayNumber);
+                    root.currentDate = selectedDate;
 
                     if (date.subLabel) {
                         root.currentDateAuxilliaryText = date.subLabel;
@@ -463,5 +482,6 @@ Item {
 
     Component.onCompleted: {
         root.currentDate = calendarBackend.today;
+        root.previousToday = calendarBackend.today;
     }
 }

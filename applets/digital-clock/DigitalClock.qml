@@ -355,8 +355,19 @@ MouseArea {
         }
     ]
 
+    acceptedButtons: Qt.LeftButton | (ApplicationIntegration.calendarInstalled ? Qt.MiddleButton : 0)
     onPressed: wasExpanded = root.expanded
-    onClicked: root.expanded = !wasExpanded
+    onClicked: mouse => {
+        if (!mouse) {
+            root.expanded = !wasExpanded;
+            return;
+        }
+        if (mouse.button === Qt.MiddleButton && ApplicationIntegration.calendarInstalled) {
+            ApplicationIntegration.launchCalendar();
+        } else if (mouse.button === Qt.LeftButton) {
+            root.expanded = !wasExpanded;
+        }
+    }
     onWheel: wheel => {
         if (!Plasmoid.configuration.wheelChangesTimezone) {
             return;
@@ -415,7 +426,7 @@ MouseArea {
                     family: fontHelper.font.family
                     weight: fontHelper.font.weight
                     italic: fontHelper.font.italic
-                    features: { "tnum": 1 }
+                    features: Object.assign({}, Kirigami.Theme.defaultFont.features, { "tnum": 1 })
                     pixelSize: 1024
                 }
                 minimumPixelSize: 1
@@ -520,7 +531,13 @@ MouseArea {
 
         // because QLocale is incredibly stupid and does not convert 12h/24h clock format
         // when uppercase H is used for hours, needs to be h or hh, so toLowerCase()
-        let result = hours.toLowerCase() + delimiter + minutes;
+        let hoursFormat = hours.toLowerCase();
+        // A 12h locale has no convention for 24h times to follow, so when the 24h
+        // format is forced, use the common zero-padded hours (00:27, not 0:27)
+        if (Plasmoid.configuration.use24hFormat === Qt.Checked && !uses24hFormatByDefault) {
+            hoursFormat = "hh";
+        }
+        let result = hoursFormat + delimiter + minutes;
 
         let result_sec = result + delimiter + seconds;
 

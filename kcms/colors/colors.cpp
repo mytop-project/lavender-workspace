@@ -40,8 +40,6 @@
 
 #include <algorithm>
 
-#include "krdb.h"
-
 #include "colorsapplicator.h"
 #include "colorsdata.h"
 #include "filterproxymodel.h"
@@ -339,7 +337,7 @@ void KCMColors::editScheme(const QString &schemeName, QQuickItem *ctx)
 
     m_editDialogProcess = new QProcess(this);
     m_editDialogProcess->setProgram(QStringLiteral("kcolorschemeeditor"));
-    connect(m_editDialogProcess, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
+    connect(m_editDialogProcess, &QProcess::finished, this, [this, ctx](int exitCode, QProcess::ExitStatus exitStatus) {
         Q_UNUSED(exitCode);
         Q_UNUSED(exitStatus);
 
@@ -354,7 +352,12 @@ void KCMColors::editScheme(const QString &schemeName, QQuickItem *ctx)
                 settingsChanged();
             }
 
-            m_model->setSelectedScheme(savedThemes.last());
+            m_model->setSelectedScheme(savedThemes.constLast());
+        }
+        if (ctx && ctx->window()) {
+            if (QWindow *actualWindow = QQuickRenderControl::renderWindowFor(ctx->window())) {
+                KWaylandExtras::unexportToplevel(actualWindow);
+            }
         }
 
         m_editDialogProcess->deleteLater();
@@ -377,26 +380,16 @@ void KCMColors::editScheme(const QString &schemeName, QQuickItem *ctx)
                 args << QStringLiteral("--attach") << QString::number(actualWindow->winId());
             } else if (KWindowSystem::isPlatformWayland()) {
                 m_waitForXdgForeign = true;
-                KWaylandExtras::exportWindow(actualWindow);
-                connect(
-                    KWaylandExtras::self(),
-                    &KWaylandExtras::windowExported,
-                    this,
-                    [this, actualWindow](QWindow *window, const QString &handle) {
-                        if (window != actualWindow) {
-                            return;
-                        }
+                KWaylandExtras::exportToplevel(actualWindow).then(this, [this](const QString &handle) {
+                    QStringList args = m_editDialogProcess->arguments();
+                    args << QStringLiteral("--attach") << handle;
+                    m_editDialogProcess->setArguments(args);
+                    m_waitForXdgForeign = false;
 
-                        QStringList args = m_editDialogProcess->arguments();
-                        args << QStringLiteral("--attach") << handle;
-                        m_editDialogProcess->setArguments(args);
-                        m_waitForXdgForeign = false;
-
-                        if (!m_waitForXdgActivation) {
-                            m_editDialogProcess->start();
-                        }
-                    },
-                    Qt::SingleShotConnection);
+                    if (!m_waitForXdgActivation) {
+                        m_editDialogProcess->start();
+                    }
+                });
 
                 m_waitForXdgActivation = true;
                 auto tokenFuture = KWaylandExtras::xdgActivationToken(actualWindow, QStringLiteral("org.kde.kcolorschemeeditor"));

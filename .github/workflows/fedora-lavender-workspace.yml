@@ -13,33 +13,36 @@ concurrency:
 
 jobs:
   rpm:
-    if: github.ref == 'refs/heads/unstable' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/review/')
+    if: github.ref == 'refs/heads/unstable' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/review/'))
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        # Each Plasma release is built against the Qt its stock Plasma runs on in Fedora 45:
-        # 6.8.3 on the release repository's Qt 6.11 (LAVENDER_QT_SERIES), 6.8.4 on the Qt 6.12
-        # in updates (LAVENDER_DESKTOP_QT_SERIES). Lavender's shell and applets link Qt's
-        # private QML API, which only loads on the Qt minor it was built against.
-        include:
-          - upstream: "6.8.3"
-            repos: release
-            qt_series_var: LAVENDER_QT_SERIES
-          - upstream: "6.8.4"
-            repos: updates
-            qt_series_var: LAVENDER_DESKTOP_QT_SERIES
+    outputs:
+      version: ${{ steps.source.outputs.version }}
     container: fedora:45
     timeout-minutes: 120
     steps:
       - name: Install Fedora packaging tools
         run: |
           dnf -y install git gcc gcc-c++ make redhat-rpm-config rpm-build \
-            createrepo_c curl cpio patch tar gzip xz findutils diffutils \
+            createrepo_c curl cpio tar gzip xz findutils diffutils \
             'dnf5-command(builddep)'
-      - name: Pick the Fedora repositories for this Plasma release's Qt
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: workflow
+      - name: Select the maintained source ABI and existing Fedora toolchain
+        id: source
+        shell: bash
         env:
-          REPOS: ${{ matrix.repos }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C workflow rev-parse HEAD)" = "$SOURCE_SHA"
+          IFS=$'\t' read -r version repos qt_series_var < <(bash workflow/packaging/fedora45/source-version.sh workflow "$SOURCE_SHA")
+          printf 'version=%s\nrepos=%s\nqt_series_var=%s\n' "$version" "$repos" "$qt_series_var" >> "$GITHUB_OUTPUT"
+      - name: Pick the Fedora repositories for this source's Qt
+        env:
+          REPOS: ${{ steps.source.outputs.repos }}
         run: |
           if [ "$REPOS" = release ]; then
             # Release repository only: Qt 6.11 and the KDE Frameworks built for it.
@@ -52,11 +55,6 @@ jobs:
           dnf5 repolist --enabled
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          persist-credentials: false
-          path: workflow
-          sparse-checkout: packaging/fedora45
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
           repository: mytop-project/carabiner
           ref: develop
           persist-credentials: false
@@ -66,7 +64,8 @@ jobs:
       - name: Build and check the parallel Lavender workspace packages
         shell: bash
         env:
-          UPSTREAM_VERSION: ${{ matrix.upstream }}
+          UPSTREAM_VERSION: ${{ steps.source.outputs.version }}
+          FEDORA_REPOS: ${{ steps.source.outputs.repos }}
           PACKAGING_REV: ${{ github.sha }}
         run: |
           export KDE_NAME_GUARD=$PWD/guard/packaging/check-kde-name-overlap.sh
@@ -82,7 +81,7 @@ jobs:
       - name: Check the packages against the Lavender lockstep Qt series
         shell: bash
         env:
-          QT_SERIES_VAR: ${{ matrix.qt_series_var }}
+          QT_SERIES_VAR: ${{ steps.source.outputs.qt_series_var }}
         run: |
           set -euo pipefail
           . lockstep/packaging/lavender-lockstep.env
@@ -101,7 +100,7 @@ jobs:
           test $bad = 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lavender-fedora-45-x86_64-workspace-${{ matrix.upstream }}
+          name: lavender-fedora-45-x86_64-workspace-${{ steps.source.outputs.version }}
           path: repository/
           if-no-files-found: error
 
@@ -122,7 +121,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: lavender-fedora-45-x86_64-workspace-6.8.4
+          name: lavender-fedora-45-x86_64-workspace-${{ needs.rpm.outputs.version }}
           path: site/unstable/45/x86_64
       - name: Install the opt-in repository file
         run: |

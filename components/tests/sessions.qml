@@ -1,5 +1,5 @@
 import QtQuick
-import org.kde.plasma.private.sessions
+import com.oniimediaworks.rainbow.sessions
 
 ListView
 {
@@ -9,7 +9,8 @@ ListView
     model: SessionsModel{}
 
     delegate: Text {
-        text: model.name + " " + model.session + " " + model.displayNumber + " VT" +model.vtNumber
+        text: model.name + " " + model.session + " " + model.displayNumber + " VT" + model.vtNumber
+        textFormat: Text.PlainText
     }
 
 }

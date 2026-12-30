@@ -15,7 +15,7 @@ import org.kde.plasma.clock
 import org.kde.kirigami as Kirigami
 
 import org.kde.notificationmanager as NotificationManager
-import org.kde.taskmanager as TaskManager
+import com.oniimediaworks.rainbow.taskmanager as TaskManager
 
 import plasma.applet.org.kde.plasma.notifications as Notifications
 
@@ -728,7 +728,7 @@ QtObject {
             // cannot use QModelIndex here as the model row is already gone
             globals.popupNotificationsModel.startTimeout(notificationId);
 
-            globals.positionPopups();
+            globals.repositionTimer.start();
         }
     }
 
@@ -801,5 +801,6 @@ QtObject {
 
     property Notifications.GlobalShortcuts shortcuts: Notifications.GlobalShortcuts {
         onToggleDoNotDisturbTriggered: globals.toggleDoNotDisturbMode()
+        onClearHistoryTriggered: plasmoidItem.clearNotificationHistoryAndShowOsd()
     }
 }

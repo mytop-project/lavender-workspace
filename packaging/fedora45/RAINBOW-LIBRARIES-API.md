@@ -5,9 +5,7 @@ forks of KDE applets. Anything that uses them compares against this file before 
 Tracker #1013 records why they exist and how they are named.
 
 Source: KDE Plasma Workspace (`libkworkspace/`, `libtaskmanager/`, `components/sessionsprivate/`,
-`applets/kicker/`) at the Plasma release in `build-lavender-rpms.sh`, plus
-`lavender-workspace-mytop.patch` (behaviour) and `lavender-workspace-rainbow-names.patch` (names).
-The API is KDE's API of that release, under the names below; the Mytop patch adds no public API.
+`applets/kicker/`) in the maintained Lavender Git source at its declared Plasma baseline. Rainbow behavior and names are implemented directly in the fork. The API originally follows KDE's API of that release under the names below.
 
 ## Compatibility rule
 - Soname major `1` for both libraries. Any change that breaks the C++ ABI of an installed header,
@@ -37,7 +35,7 @@ The API is KDE's API of that release, under the names below; the Mytop patch add
 - QML module `com.oniimediaworks.rainbow.sessions` 2.0 (KDE's `org.kde.plasma.private.sessions`):
   `SessionsModel`, `SessionManagement` (foreign).
 - Mytop behaviour: `SessionManagement` uses Lavender's logout action when the Lavender session sets
-  one (see the Mytop patch).
+  one (see the maintained source).
 
 ## librainbow-taskmanager.so.1 (from KDE's libtaskmanager)
 - Package: `lavender-libtaskmanager` (library, QML), `lavender-workspace-devel` (headers, CMake).
@@ -58,7 +56,7 @@ The API is KDE's API of that release, under the names below; the Mytop patch add
 - QML module `com.oniimediaworks.rainbow.taskmanager` 0.1 (KDE's `org.kde.taskmanager`):
   `AbstractTasksModel` (uncreatable), `ActivityInfo`, `RegionFilterMode`, `TasksModel`, `VirtualDesktopInfo`.
 - Mytop behaviour: `WindowTasksModel` lists Carabiner's windows through the wlr foreign-toplevel
-  protocol, and `VirtualDesktopInfo` follows ext-workspace (see the Mytop patch).
+  protocol, and `VirtualDesktopInfo` follows ext-workspace (see the maintained source).
 
 ## QML-only modules built here
 - `com.oniimediaworks.rainbow.kicker` 0.1 (KDE's `org.kde.plasma.private.kicker`), package

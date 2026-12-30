@@ -24,28 +24,18 @@ set(taskmanager_LIB_SRCS
     screencastingrequest.cpp screencastingrequest.h
 )
 
-if (HAVE_X11)
-    set(taskmanager_LIB_SRCS
-        ${taskmanager_LIB_SRCS}
-        xstartuptasksmodel.cpp
-        xwindowsystemeventbatcher.cpp xwindowsystemeventbatcher.h
-        xwindowtasksmodel.cpp
-    )
-endif()
-
 add_library(taskmanager ${taskmanager_LIB_SRCS})
 add_library(PW::LibTaskManager ALIAS taskmanager)
+# Rainbow (Lavender and Lilac) owns this copy: own library, CMake, QML and C++ names (tracker #1013).
+add_library(Rainbow::TaskManager ALIAS taskmanager)
 
 ecm_add_qml_module(taskmanager
-    URI "org.kde.taskmanager"
+    URI "com.oniimediaworks.rainbow.taskmanager"
     VERSION 0.1
     GENERATE_PLUGIN_SOURCE
     DEPENDENCIES QtCore
 )
 
-if (Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
-    set(private_code_option  "PRIVATE_CODE")
-endif()
 option(MYTOP_EXT_WORKSPACE "Build the Mytop compositor workspace backend" OFF)
 if(MYTOP_EXT_WORKSPACE)
     find_package(WaylandProtocols 1.42 REQUIRED)
@@ -61,8 +51,9 @@ if(MYTOP_WLR_PROTOCOLS_DIR)
     target_sources(taskmanager PRIVATE mytopwindowtasksmodel.cpp)
     target_compile_definitions(taskmanager PRIVATE MYTOP_WLR_TASKS)
 endif()
+
 qt6_generate_wayland_protocol_client_sources(taskmanager
-    ${private_code_option}
+    PRIVATE_CODE
     FILES
         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
@@ -72,8 +63,11 @@ qt6_generate_wayland_protocol_client_sources(taskmanager
 )
 
 generate_export_header(taskmanager)
+# The C++ namespace gets a Rainbow name, so a process that loads KDE's libtaskmanager and this library
+# has no duplicate symbols. A definition (like QT_NAMESPACE) so moc sees it too; exported to users.
+target_compile_definitions(taskmanager PUBLIC TaskManager=RainbowTaskManager)
 
-target_include_directories(taskmanager PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>" "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/taskmanager>")
+target_include_directories(taskmanager PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>" "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/rainbow-taskmanager>")
 
 # Optionally use Qt::Test if available to find a crash
 # This can be reverted before release hopefully
@@ -101,23 +95,11 @@ target_link_libraries(taskmanager
         PW::KWorkspace
 )
 
-# Define and link Qt::Test only if available
-if(Qt6Test_FOUND)
-    target_compile_definitions(taskmanager PRIVATE HAVE_QTTEST=1)
-    target_link_libraries(taskmanager PRIVATE Qt::Test)
-else()
-    target_compile_definitions(taskmanager PRIVATE HAVE_QTTEST=0)
-endif()
-
-if (HAVE_X11)
-    target_link_libraries(taskmanager PRIVATE KF6::IconThemes)
-    target_link_libraries(taskmanager PRIVATE X11::X11)
-endif()
-
 set_target_properties(taskmanager PROPERTIES
-                      VERSION ${PROJECT_VERSION}
-                      SOVERSION 6
-                      EXPORT_NAME LibTaskManager)
+                      VERSION 1.0.0
+                      SOVERSION 1
+                      EXPORT_NAME TaskManager
+                      OUTPUT_NAME rainbow-taskmanager)
 
 
 ecm_qt_declare_logging_category(taskmanager
@@ -150,32 +132,24 @@ install(FILES
     waylandtasksmodel.h
     windowtasksmodel.h
     ${CMAKE_CURRENT_BINARY_DIR}/taskmanager_export.h
-    DESTINATION ${KDE_INSTALL_INCLUDEDIR}/taskmanager COMPONENT Devel
+    DESTINATION ${KDE_INSTALL_INCLUDEDIR}/rainbow-taskmanager COMPONENT Devel
 )
-
-if (HAVE_X11)
-    install(FILES
-        xstartuptasksmodel.h
-        xwindowtasksmodel.h
-        DESTINATION ${KDE_INSTALL_INCLUDEDIR}/taskmanager COMPONENT Devel
-    )
-endif()
 
 ecm_finalize_qml_module(taskmanager)
 
-write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfigVersion.cmake VERSION "${PROJECT_VERSION}" COMPATIBILITY AnyNewerVersion)
+write_basic_config_version_file(${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfigVersion.cmake VERSION 1.0.0 COMPATIBILITY SameMajorVersion)
 
-set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/LibTaskManager)
+set(CMAKECONFIG_INSTALL_DIR ${KDE_INSTALL_CMAKEPACKAGEDIR}/RainbowTaskManager)
 
 configure_package_config_file(LibTaskManagerConfig.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfig.cmake"
     INSTALL_DESTINATION ${CMAKECONFIG_INSTALL_DIR})
 
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfig.cmake
-              ${CMAKE_CURRENT_BINARY_DIR}/LibTaskManagerConfigVersion.cmake
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfig.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/RainbowTaskManagerConfigVersion.cmake
         DESTINATION ${CMAKECONFIG_INSTALL_DIR})
 
 install(EXPORT libtaskmanagerLibraryTargets
-        NAMESPACE PW::
+        NAMESPACE Rainbow::
         DESTINATION ${CMAKECONFIG_INSTALL_DIR}
-        FILE LibTaskManagerLibraryTargets.cmake )
+        FILE RainbowTaskManagerLibraryTargets.cmake )

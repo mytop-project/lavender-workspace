@@ -18,7 +18,9 @@
 #include <Plasma/Containment>
 
 class QMenu;
+class QLineEdit;
 class QModelIndex;
+class QEvent;
 class QDBusServiceWatcher;
 class KDBusMenuImporter;
 
@@ -29,6 +31,7 @@ class AppMenuModel : public QAbstractListModel
 
     Q_PROPERTY(bool menuAvailable READ menuAvailable WRITE setMenuAvailable NOTIFY menuAvailableChanged)
     Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    Q_PROPERTY(bool allScreens READ allScreens WRITE setallScreens NOTIFY allScreensChanged)
 
     Q_PROPERTY(Plasma::Types::ItemStatus containmentStatus MEMBER m_containmentStatus NOTIFY containmentStatusChanged)
     Q_PROPERTY(QRect screenGeometry READ screenGeometry WRITE setScreenGeometry NOTIFY screenGeometryChanged)
@@ -51,11 +54,16 @@ public:
     bool menuAvailable() const;
     void setMenuAvailable(bool set);
 
+    bool allScreens() const;
+    void setallScreens(bool allScreens);
+
     bool visible() const;
 
     QRect screenGeometry() const;
     void setScreenGeometry(QRect geometry);
     QList<QAction *> flatActionList();
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 Q_SIGNALS:
     void requestActivateIndex(int index);
@@ -67,6 +75,7 @@ private Q_SLOTS:
     void update();
 
 Q_SIGNALS:
+    void allScreensChanged();
     void menuAvailableChanged();
     void modelNeedsUpdate();
     void containmentStatusChanged();
@@ -75,6 +84,7 @@ Q_SIGNALS:
 
 private:
     bool m_menuAvailable;
+    bool m_allScreens = true;
     bool m_updatePending = false;
     bool m_visible = true;
 
@@ -84,6 +94,7 @@ private:
     std::unique_ptr<QMenu> m_searchMenu;
     QPointer<QMenu> m_menu;
     QPointer<QAction> m_searchAction;
+    QPointer<QLineEdit> m_searchBar;
     QList<QAction *> m_currentSearchActions;
 
     void removeSearchActionsFromMenu();

@@ -11,7 +11,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.private.sessions
+import com.oniimediaworks.rainbow.sessions
 import org.kde.kcmutils as KCM
 import "data.js" as Data
 
@@ -112,6 +112,7 @@ KCM.ScrollViewKCM {
                         text: delegateLoader.text
                         Layout.fillWidth: true
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                     }
 
                     QQC2.Label {
@@ -123,6 +124,7 @@ KCM.ScrollViewKCM {
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                         Layout.rightMargin: Kirigami.Units.smallSpacing
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                     }
                 }
             }

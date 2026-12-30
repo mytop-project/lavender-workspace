@@ -15,7 +15,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QIcon>
-#include <QTimer>
+#include <QThread>
 
 #include <KApplicationTrader>
 #include <KIO/OpenUrlJob>
@@ -59,7 +59,7 @@ static QIcon componentIcon(const AppStream::Component &comp)
                 break;
             }
             if (ret.isNull() && !stock.isEmpty()) {
-                ret = QIcon::fromTheme(stock.first());
+                ret = QIcon::fromTheme(stock.constFirst());
             }
         }
     return ret;
@@ -67,10 +67,8 @@ static QIcon componentIcon(const AppStream::Component &comp)
 
 void InstallerRunner::match(KRunner::RunnerContext &context)
 {
-    // Give the other runners a bit of time to produce results
-    QEventLoop loop;
-    QTimer::singleShot(200, &loop, &QEventLoop::quit);
-    loop.exec();
+    // Give the other runners a bit of time to produce results.
+    QThread::msleep(200);
     if (!context.isValid()) {
         return;
     }
@@ -150,18 +148,20 @@ void InstallerRunner::init()
 QList<AppStream::Component> InstallerRunner::findComponentsByString(const QString &query)
 {
     static bool warnedOnce = false;
-    static bool opened = m_db.load();
+    static bool opened = s_db.load();
     if (!opened) {
         if (warnedOnce) {
-            qCDebug(RUNNER_APPSTREAM) << "Had errors when loading AppStream metadata pool" << m_db.lastError();
+            qCDebug(RUNNER_APPSTREAM) << "Had errors when loading AppStream metadata pool" << s_db.lastError();
         } else {
-            qCWarning(RUNNER_APPSTREAM) << "Had errors when loading AppStream metadata pool" << m_db.lastError();
+            qCWarning(RUNNER_APPSTREAM) << "Had errors when loading AppStream metadata pool" << s_db.lastError();
             warnedOnce = true;
         }
     }
 
-    return m_db.search(query).toList();
+    return s_db.search(query).toList();
 }
+
+AppStream::Pool InstallerRunner::s_db;
 
 #include "appstreamrunner.moc"
 

@@ -26,7 +26,7 @@ namespace
 
 bool isMytopNativeSession()
 {
-    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-plasma");
+    return qEnvironmentVariable("XDG_SESSION_DESKTOP") == QStringLiteral("mytop-native-lavender");
 }
 
 class MytopShellLock : public QWaylandClientExtensionTemplate<MytopShellLock>, public QtWayland::mytop_shell_lock_v1
