@@ -22,6 +22,7 @@ private Q_SLOTS:
         QCOMPARE(work.packageName, personal.packageName);
         QCOMPARE(work.profileId, QStringLiteral("work-profile"));
         QCOMPARE(appInfoArguments(work).last(), QStringLiteral("work-profile org.example.App"));
+        QCOMPARE(standaloneAppInfoArguments(work), QStringList({QStringLiteral("--profile"), QStringLiteral("work-profile"), QStringLiteral("--app"), QStringLiteral("org.example.App")}));
         QVERIFY(personal != work);
     }
     void identityCollisionsAndMalformedMetadata()
@@ -41,6 +42,7 @@ private Q_SLOTS:
         QVERIFY(!resolveDesktop(QStringLiteral("../org.example.App.desktop"), true, {}, QStringLiteral("../org.example.App")).isValid());
         QVERIFY(appInfoArguments({work.storageId, QStringLiteral("org.example.Other"), work.profileId}).isEmpty());
         QVERIFY(appInfoArguments({work.storageId, work.packageName, QStringLiteral("personal")}).isEmpty());
+        QVERIFY(standaloneAppInfoArguments({work.storageId, work.packageName, QStringLiteral("personal")}).isEmpty());
     }
     void actualCapabilityMetadataAndListing()
     {
@@ -49,6 +51,9 @@ private Q_SLOTS:
         QVERIFY(advertisesAppLink({{QStringLiteral("X-Rainbow-Android-AppLink"), true}}));
         QVERIFY(listsAndroidAppsModule("Available modules:\nkcm_rainbow_android_apps   - Android apps\n"));
         QVERIFY(!listsAndroidAppsModule("other_kcm_rainbow_android_apps - Android apps\nname - kcm_rainbow_android_apps\n"));
+        QVERIFY(advertisesStandaloneProfile("  --profile <profile>   Select the Android profile for --app.\n"));
+        QVERIFY(!advertisesStandaloneProfile("  --app <package>   Open an installed app.\n"));
+        QVERIFY(!advertisesStandaloneProfile("  --other-profile <profile>   Wrong option.\n"));
     }
 };
 QTEST_GUILESS_MAIN(TestAndroidApplicationManagement)

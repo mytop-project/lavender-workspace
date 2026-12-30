@@ -53,6 +53,18 @@ bool listsAndroidAppsModule(const QByteArray &output)
     return false;
 }
 
+bool advertisesStandaloneProfile(const QByteArray &output)
+{
+    // The installed native Android Apps executable advertises its actual CLI contract.
+    for (const auto &line : output.split('\n')) {
+        const auto words = line.simplified().split(' ');
+        if (words.size() >= 2 && words[0] == "--profile" && words[1] == "<profile>") {
+            return true;
+        }
+    }
+    return false;
+}
+
 QStringList appInfoArguments(const AndroidApplicationIdentity &identity)
 {
     // Validate the whole typed value, not user-supplied command syntax or an inferred profile.
@@ -61,5 +73,12 @@ QStringList appInfoArguments(const AndroidApplicationIdentity &identity)
         return {};
     }
     return {QStringLiteral("kcm_rainbow_android_apps"), QStringLiteral("--args"), identity.profileId + QLatin1Char(' ') + identity.packageName};
+}
+QStringList standaloneAppInfoArguments(const AndroidApplicationIdentity &identity)
+{
+    if (appInfoArguments(identity).isEmpty()) {
+        return {};
+    }
+    return {QStringLiteral("--profile"), identity.profileId, QStringLiteral("--app"), identity.packageName};
 }
 }

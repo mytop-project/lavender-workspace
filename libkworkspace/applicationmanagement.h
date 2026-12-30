@@ -130,7 +130,7 @@ KWORKSPACE_EXPORT AndroidApplicationIdentity resolveAndroidApplicationIdentity(c
 /** True only if the same Android identity and an installed profile-aware Settings handler are available. */
 KWORKSPACE_EXPORT bool canOpenAndroidApplicationInfo(const AndroidApplicationIdentity &identity);
 
-/** Hand the exact profile/package to the existing native Android Apps Settings page. */
+/** Hand the exact profile/package to the existing native Android Apps Settings page or profile-aware standalone manager. */
 KWORKSPACE_EXPORT bool openAndroidApplicationInfo(const AndroidApplicationIdentity &identity);
 }
 

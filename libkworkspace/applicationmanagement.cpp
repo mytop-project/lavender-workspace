@@ -100,23 +100,13 @@ ApplicationIdentity resolve(const QString &storageId)
     return identity;
 }
 
-QString androidAppsLauncher()
+QByteArray probeApplication(const QString &executable, const QStringList &arguments)
 {
-    // This KCM is deliberately private to Lavender Settings. Require the explicit capability from
-    // ATL's installed plugin metadata and confirm the currently installed Settings can discover it.
-    const auto root = QLibraryInfo::path(QLibraryInfo::LibrariesPath);
-    const QString pluginPath = root + QStringLiteral("/lavender-settings/plugins/plasma/kcms/systemsettings/kcm_rainbow_android_apps.so");
-    const KPluginMetaData plugin(pluginPath);
-    if (!plugin.isValid() || plugin.pluginId() != QLatin1String("kcm_rainbow_android_apps")
-        || !AndroidApplicationManagement::advertisesAppLink(plugin.rawData())) {
-        return {};
-    }
-    const auto launcher = QStandardPaths::findExecutable(QStringLiteral("lavender-settings"));
-    if (launcher.isEmpty()) {
+    if (executable.isEmpty()) {
         return {};
     }
     QProcess process;
-    process.start(launcher, {QStringLiteral("--list")});
+    process.start(executable, arguments);
     if (!process.waitForStarted(100) || !process.waitForFinished(1200)) {
         if (process.state() != QProcess::NotRunning) {
             process.kill();
@@ -124,8 +114,35 @@ QString androidAppsLauncher()
         }
         return {};
     }
-    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0
-            && AndroidApplicationManagement::listsAndroidAppsModule(process.readAllStandardOutput()) ? launcher : QString{};
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0 ? process.readAllStandardOutput() : QByteArray{};
+}
+
+struct AndroidAppsLauncher {
+    QString executable;
+    bool standalone = false;
+};
+
+AndroidAppsLauncher androidAppsLauncher()
+{
+    // Prefer the private Lavender Settings module only when the installed module actually
+    // advertises the exact profile link and the installed Settings can discover it.
+    const auto root = QLibraryInfo::path(QLibraryInfo::LibrariesPath);
+    const QString pluginPath = root + QStringLiteral("/lavender-settings/plugins/plasma/kcms/systemsettings/kcm_rainbow_android_apps.so");
+    const KPluginMetaData plugin(pluginPath);
+    if (plugin.isValid() && plugin.pluginId() == QLatin1String("kcm_rainbow_android_apps")
+        && AndroidApplicationManagement::advertisesAppLink(plugin.rawData())) {
+        const auto settings = QStandardPaths::findExecutable(QStringLiteral("lavender-settings"));
+        if (AndroidApplicationManagement::listsAndroidAppsModule(probeApplication(settings, {QStringLiteral("--list")}))) {
+            return {settings, false};
+        }
+    }
+    // Lilac and other native hosts use the same ATL views in the standalone application.
+    // An older executable that only accepts a personal --app route is not a profile handler.
+    const auto standalone = QStandardPaths::findExecutable(QStringLiteral("rainbow-android-apps"));
+    if (AndroidApplicationManagement::advertisesStandaloneProfile(probeApplication(standalone, {QStringLiteral("--help")}))) {
+        return {standalone, true};
+    }
+    return {};
 }
 
 QString permissionsLauncher()
@@ -177,7 +194,7 @@ AndroidApplicationIdentity resolveAndroidApplicationIdentity(const QString &stor
 
 bool canOpenAndroidApplicationInfo(const AndroidApplicationIdentity &identity)
 {
-    return identity.isValid() && resolveAndroidApplicationIdentity(identity.storageId) == identity && !androidAppsLauncher().isEmpty();
+    return identity.isValid() && resolveAndroidApplicationIdentity(identity.storageId) == identity && !androidAppsLauncher().executable.isEmpty();
 }
 
 bool openAndroidApplicationInfo(const AndroidApplicationIdentity &identity)
@@ -185,9 +202,10 @@ bool openAndroidApplicationInfo(const AndroidApplicationIdentity &identity)
     if (!identity.isValid() || resolveAndroidApplicationIdentity(identity.storageId) != identity) {
         return false;
     }
-    const auto arguments = AndroidApplicationManagement::appInfoArguments(identity);
     const auto launcher = androidAppsLauncher();
-    return !arguments.isEmpty() && !launcher.isEmpty() && QProcess::startDetached(launcher, arguments);
+    const auto arguments = launcher.standalone ? AndroidApplicationManagement::standaloneAppInfoArguments(identity)
+                                               : AndroidApplicationManagement::appInfoArguments(identity);
+    return !arguments.isEmpty() && !launcher.executable.isEmpty() && QProcess::startDetached(launcher.executable, arguments);
 }
 
 ApplicationIdentity resolveApplicationIdentity(const QString &storageId)

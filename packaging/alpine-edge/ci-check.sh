@@ -233,6 +233,13 @@ HOME=$work/home XDG_RUNTIME_DIR=$work/run QT_QPA_PLATFORM=offscreen timeout 60 "
 grep -qx 'valid=0' "$work/resolve.out" || fail 'tiny consumer did not return an invalid identity for a missing application'
 note 'cmake: Rainbow::Workspace and Rainbow::TaskManager imported; consumer linked and ran resolveApplicationIdentity'
 
+# Exercise the exact installed ABI, native KService metadata, old standalone help rejection and
+# profile-qualified dispatch with a disposable executable fixture. Actual ATL package compatibility
+# is qualified separately against its installed native standalone executable.
+apk add bash dbus >/dev/null
+bash /in/packaging/fedora45/check-atl-app-info.sh standalone-fixture /usr
+note 'native standalone App Info: exact personal/work identity, old handler absence, qualified argv'
+
 # --- Receipt ---------------------------------------------------------------------------------
 apk info -v | sort > /out/qualification-installed-packages.txt
 note "qualification_installed_packages_sha256=$(sha256sum /out/qualification-installed-packages.txt | cut -d' ' -f1)"

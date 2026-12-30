@@ -11,5 +11,7 @@ namespace KWorkSpace::AndroidApplicationManagement
 AndroidApplicationIdentity resolveDesktop(const QString &storageId, bool androidMarker, const QString &profile, const QString &windowClass);
 bool advertisesAppLink(const QJsonObject &metadata);
 bool listsAndroidAppsModule(const QByteArray &output);
+bool advertisesStandaloneProfile(const QByteArray &output);
 QStringList appInfoArguments(const AndroidApplicationIdentity &identity);
+QStringList standaloneAppInfoArguments(const AndroidApplicationIdentity &identity);
 }
