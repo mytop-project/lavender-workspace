@@ -5,7 +5,7 @@ forks of KDE applets. Anything that uses them compares against this file before 
 Tracker #1013 records why they exist and how they are named.
 
 Source: KDE Plasma Workspace (`libkworkspace/`, `libtaskmanager/`, `components/sessionsprivate/`,
-`applets/kicker/`) in the maintained Lavender Git source at its declared Plasma baseline. Rainbow behavior and names are implemented directly in the fork. The API originally follows KDE's API of that release under the names below.
+`applets/kicker/`) in the maintained Lavender Git source at its declared Plasma baseline. Rainbow behavior and names are implemented directly in the fork. The API follows KDE's API of that release under the names below and adds Rainbow-native application management.
 
 ## Compatibility rule
 - Soname major `1` for both libraries. Any change that breaks the C++ ABI of an installed header,
@@ -19,7 +19,7 @@ Source: KDE Plasma Workspace (`libkworkspace/`, `libtaskmanager/`, `components/s
 - Package: `lavender-libkworkspace` (library, QML), `lavender-workspace-devel` (headers, CMake).
 - CMake: `find_package(RainbowWorkspace 1)`, target `Rainbow::Workspace`.
 - Headers: `include/rainbow-workspace/`: `kdisplaymanager.h`, `kworkspace.h`, `sessionmanagement.h`,
-  `autostartscriptdesktopfile.h`, `outputorderwatcher.h`, `config-libkworkspace.h`, `kworkspace_export.h`.
+  `autostartscriptdesktopfile.h`, `outputorderwatcher.h`, `config-libkworkspace.h`, `kworkspace_export.h`, `applicationmanagement.h`.
 - Exported C++ names (source spelling = binary name), applied by the target's interface compile definitions:
 
   | Source | Binary |
@@ -63,3 +63,7 @@ Source: KDE Plasma Workspace (`libkworkspace/`, `libtaskmanager/`, `components/s
   `lavender-kicker-plugin`: the same types as KDE's, with Lavender's lock action in `SystemModel`.
 - `com.oniimediaworks.rainbow.shell` (KDE's `org.kde.plasma.shell`): registered inside Lavender's
   `plasmashell`; only Lavender's shell package imports it.
+
+## Shared native application management
+
+`Rainbow::Workspace` provides the native exported `KWorkSpace::resolveApplicationIdentity(storageId)`, `capabilities(identity)`, and `open(identity, action)` API. A launcher hands in the exact KService storage ID and retains the returned identity until the selected action. Native provider identity is either a uniquely matched AppStream component or a verified exact Flatpak ref, installation, and currently exported deployment. The library re-resolves before capabilities or dispatch, refuses stale/ambiguous Flatpak metadata, and opens the existing software-manager or permissions UI; it does not uninstall applications or introduce a service. No ATL provider is advertised by this implementation. Native clients link the installed RainbowWorkspace package, not a second copy of the resolver.

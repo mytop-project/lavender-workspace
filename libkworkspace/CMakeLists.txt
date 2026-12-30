@@ -13,6 +13,10 @@ set(kworkspace_LIB_SRCS kdisplaymanager.cpp
     login1_manager_interface.h
     outputorderwatcher.cpp
     outputorderwatcher.h
+    applicationmanagement.cpp
+    applicationmanagement.h
+    flatpakmanagement.cpp
+    flatpakmanagement_p.h
    )
 
 add_definitions(-DTRANSLATION_DOMAIN=\"libkworkspace\")
@@ -69,7 +73,13 @@ target_link_libraries(kworkspace
         KF6::I18n
         KF6::WindowSystem
         KF6::Service
+        KF6::KIOGui
+        KF6::Notifications
 )
+if(HAVE_APPSTREAMQT)
+    target_link_libraries(kworkspace PRIVATE AppStreamQt)
+    target_compile_definitions(kworkspace PRIVATE HAVE_APPSTREAMQT)
+endif()
 target_include_directories(kworkspace PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
                                       INTERFACE "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/rainbow-workspace>" )
 
@@ -99,7 +109,8 @@ qt6_generate_wayland_protocol_client_sources(kworkspace
 
 install(TARGETS kworkspace EXPORT libkworkspaceLibraryTargets ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
 
-install( FILES kdisplaymanager.h
+install( FILES applicationmanagement.h
+               kdisplaymanager.h
                kworkspace.h
                sessionmanagement.h
                autostartscriptdesktopfile.h
@@ -127,4 +138,5 @@ ecm_finalize_qml_module(kworkspace)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    add_subdirectory(autotests)
 endif()

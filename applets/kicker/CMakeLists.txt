@@ -6,7 +6,6 @@ set(kickerplugin_SRCS
     abstractentry.cpp
     abstractmodel.cpp
     actionlist.cpp
-    flatpakmanagement.cpp
     appentry.cpp
     appsmodel.cpp
     computermodel.cpp
@@ -87,10 +86,6 @@ qt_generate_wayland_protocol_client_sources(kickerplugin
         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
         "${CMAKE_CURRENT_SOURCE_DIR}/mytop-shell-lock-v1.xml"
 )
-
-if (${HAVE_APPSTREAMQT})
-target_link_libraries(kickerplugin PRIVATE AppStreamQt)
-endif()
 
 if (${HAVE_ICU})
     target_link_libraries(kickerplugin PRIVATE ICU::i18n ICU::uc)

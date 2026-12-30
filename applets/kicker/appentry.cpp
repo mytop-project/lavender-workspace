@@ -438,7 +438,7 @@ bool AppEntry::run(const QString &actionId, const QVariant &argument)
         return false; // We don't want to close Kicker, BUG: 390585
     } else if (Kicker::handleEditApplicationAction(actionId, m_service)) {
         return true;
-    } else if (Kicker::handleAppstreamActions(actionId, m_service)) {
+    } else if (Kicker::handleAppstreamActions(actionId, m_service, argument)) {
         return true;
     } else if (actionId == QLatin1String("_kicker_jumpListAction")) {
         auto *job = new KIO::ApplicationLauncherJob(argument.value<KServiceAction>());

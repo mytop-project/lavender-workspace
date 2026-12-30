@@ -7,9 +7,8 @@
 
 #include "actionlist.h"
 #include "processrunner.h"
-#include "flatpakmanagement.h"
 
-#include <config-appstream.h>
+#include <applicationmanagement.h>
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -35,10 +34,6 @@
 #include <algorithm>
 
 #include "containmentinterface.h"
-
-#ifdef HAVE_APPSTREAMQT
-#include <AppStreamQt/pool.h>
-#endif
 
 namespace KAStats = KActivities::Stats;
 
@@ -411,87 +406,27 @@ bool handleEditApplicationAction(const QString &actionId, const KService::Ptr &s
     return false;
 }
 
-#ifdef HAVE_APPSTREAMQT
-Q_GLOBAL_STATIC(AppStream::Pool, appstreamPool)
-#endif
-
-namespace
-{
-QString installedFlatpakRef(const KService::Ptr &service)
-{
-    const auto id = service->property<QString>(QStringLiteral("X-Flatpak"));
-    if (id.isEmpty()) {
-        return {};
-    }
-    const auto entry = service->entryPath();
-    const auto path = QDir::isAbsolutePath(entry) ? entry : QStandardPaths::locate(QStandardPaths::ApplicationsLocation, entry);
-    return FlatpakManagement::installedRef(path, id);
-}
-
-QString permissionsLauncher()
-{
-    if (!KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), QStringLiteral("kcm_app-permissions")).isValid()) {
-        return {};
-    }
-    const auto lavender = QStandardPaths::findExecutable(QStringLiteral("lavender-settings-launch"));
-    return lavender.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("kcmshell6")) : lavender;
-}
-
-QUrl managementUrl(const KService::Ptr &service, const KService::Ptr &handler, const QString &ref)
-{
-    if (!handler) {
-        return {};
-    }
-    // Discover understands installed Flatpak refs even when AppStream metadata is missing.
-    if (!ref.isEmpty() && handler->storageId() == QLatin1String("org.kde.discover.urlhandler.desktop")) {
-        for (const auto &path : QCoreApplication::libraryPaths()) {
-            if (QFileInfo(path + QStringLiteral("/discover/flatpak-backend.so")).isFile()) {
-                return FlatpakManagement::flatpakUrl(ref);
-            }
-        }
-    }
-    // The generic AppStream route identifies a component, not a particular Flatpak deployment.
-    // A Flatpak launcher must not open a different installation or package origin.
-    if (!service->property<QString>(QStringLiteral("X-Flatpak")).isEmpty()) {
-        return {};
-    }
-#ifdef HAVE_APPSTREAMQT
-    if (!appstreamPool.exists()) {
-        appstreamPool->load();
-    }
-    const auto components =
-        appstreamPool->componentsByLaunchable(AppStream::Launchable::KindDesktopId, service->desktopEntryName() + QLatin1String(".desktop")).toList();
-    QStringList ids;
-    for (const auto &component : components) {
-        ids.append(component.id());
-    }
-    return FlatpakManagement::appstreamUrl(ids);
-#else
-    return {};
-#endif
-}
-}
-
+// Management is resolved and performed by the shared native Rainbow::Workspace API; this only presents it.
 QVariantList appstreamActions(const KService::Ptr &service)
 {
     if (!service || !service->isApplication()) {
         return {};
     }
-    const auto ref = installedFlatpakRef(service);
-    const auto handler = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/appstream"));
+    const auto identity = KWorkSpace::resolveApplicationIdentity(service->storageId());
+    const auto capabilities = KWorkSpace::capabilities(identity);
     QVariantList actions;
-    if (!managementUrl(service, handler, ref).isEmpty()) {
+    if (capabilities.canViewInSoftwareManager) {
         actions << createActionItem(i18nc("@action opens a software center for the application", "View in Software Manager…"),
-                                    handler->icon(), QStringLiteral("manageApplication"));
+                                    capabilities.softwareManagerIcon, QStringLiteral("manageApplication"), QVariant::fromValue(identity));
     }
-    if (!ref.isEmpty() && !permissionsLauncher().isEmpty()) {
+    if (capabilities.canManagePermissions) {
         actions << createActionItem(i18n("Application Permissions…"), QStringLiteral("preferences-system-application-permissions"),
-                                    QStringLiteral("manageApplicationPermissions"));
+                                    QStringLiteral("manageApplicationPermissions"), QVariant::fromValue(identity));
     }
     return actions;
 }
 
-bool handleAppstreamActions(const QString &actionId, const KService::Ptr &service)
+bool handleAppstreamActions(const QString &actionId, const KService::Ptr &service, const QVariant &argument)
 {
     if (!service || !service->isApplication()) {
         return false;
@@ -499,21 +434,13 @@ bool handleAppstreamActions(const QString &actionId, const KService::Ptr &servic
     if (actionId != QLatin1String("manageApplication") && actionId != QLatin1String("manageApplicationPermissions")) {
         return false;
     }
-    const auto ref = installedFlatpakRef(service);
-    if (actionId == QLatin1String("manageApplicationPermissions")) {
-        const auto launcher = permissionsLauncher();
-        return !ref.isEmpty() && !launcher.isEmpty()
-            && QProcess::startDetached(launcher, FlatpakManagement::permissionArguments(ref));
-    }
-    const auto handler = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/appstream"));
-    const auto url = managementUrl(service, handler, ref);
-    if (url.isEmpty()) {
+    const auto identity = argument.value<KWorkSpace::ApplicationIdentity>();
+    if (identity.storageId != service->storageId()) {
         return false;
     }
-    auto *job = new KIO::ApplicationLauncherJob(handler);
-    job->setUrls({url});
-    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled));
-    return job->exec();
+    return KWorkSpace::open(identity,
+                            actionId == QLatin1String("manageApplicationPermissions") ? KWorkSpace::ApplicationManagementAction::ManagePermissions
+                                                                                      : KWorkSpace::ApplicationManagementAction::ViewInSoftwareManager);
 }
 
 static QList<KServiceAction> additionalActions(const KService::Ptr &service)
