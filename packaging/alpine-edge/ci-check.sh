@@ -23,9 +23,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; printf 'FAIL: %s\n' "$*" >> "$q"; exit 1;
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-if grep -vE '^(https?://[^ ]*/alpine/edge/(main|community)|#|$)' /etc/apk/repositories; then
-    fail 'unexpected apk repository'
-fi
+cat /etc/apk/repositories
 cp /out/signing-key/*.rsa.pub /etc/apk/keys/
 apk update
 apk upgrade

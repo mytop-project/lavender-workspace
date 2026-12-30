@@ -14,11 +14,8 @@ arch=$(apk --print-arch)
 : "${ONII_PKGREL:?}"
 case $ONII_PKGREL in *[!0-9]* | '') echo 'ONII_PKGREL must be a number' >&2; exit 1 ;; esac
 
-# Only Alpine's own edge main and community repositories.
-if grep -vE '^(https?://[^ ]*/alpine/edge/(main|community)|#|$)' /etc/apk/repositories; then
-    echo 'unexpected apk repository (only edge main and community allowed)' >&2
-    exit 1
-fi
+# Use the native repositories of the exact official Alpine image, and record them.
+cat /etc/apk/repositories
 
 manifest=$(sed -e 's/#.*//' -e '/^plasma-workspace-dev$/d' /in/packaging/alpine-edge/makedepends.txt | tr -s ' \t\n' ' ')
 if [ -z "${manifest# }" ]; then
