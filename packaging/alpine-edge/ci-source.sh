@@ -34,6 +34,7 @@ for f in libkworkspace/CMakeLists.txt libtaskmanager/CMakeLists.txt components/s
 done
 
 mkdir -p "$out"
+out=$(cd "$out" && pwd)
 tarball=$out/onii-rainbow-workspace-$version.tar.gz
 git -C "$checkout" archive --format=tar.gz --prefix="onii-rainbow-workspace-$version/" "$sha" -o "$tarball"
 
