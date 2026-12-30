@@ -105,7 +105,7 @@ QString androidAppsLauncher()
     // This KCM is deliberately private to Lavender Settings. Require the explicit capability from
     // ATL's installed plugin metadata and confirm the currently installed Settings can discover it.
     const auto root = QLibraryInfo::path(QLibraryInfo::LibrariesPath);
-    const auto pluginPath = root + QStringLiteral("/lavender-settings/plugins/plasma/kcms/systemsettings/kcm_rainbow_android_apps.so");
+    const QString pluginPath = root + QStringLiteral("/lavender-settings/plugins/plasma/kcms/systemsettings/kcm_rainbow_android_apps.so");
     const KPluginMetaData plugin(pluginPath);
     if (!plugin.isValid() || plugin.pluginId() != QLatin1String("kcm_rainbow_android_apps")
         || !AndroidApplicationManagement::advertisesAppLink(plugin.rawData())) {
