@@ -5,12 +5,14 @@
 */
 
 #include "applicationmanagement.h"
+#include "androidapplicationmanagement_p.h"
 #include "flatpakmanagement_p.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QGlobalStatic>
+#include <QLibraryInfo>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
@@ -98,6 +100,34 @@ ApplicationIdentity resolve(const QString &storageId)
     return identity;
 }
 
+QString androidAppsLauncher()
+{
+    // This KCM is deliberately private to Lavender Settings. Require the explicit capability from
+    // ATL's installed plugin metadata and confirm the currently installed Settings can discover it.
+    const auto root = QLibraryInfo::path(QLibraryInfo::LibrariesPath);
+    const auto pluginPath = root + QStringLiteral("/lavender-settings/plugins/plasma/kcms/systemsettings/kcm_rainbow_android_apps.so");
+    const KPluginMetaData plugin(pluginPath);
+    if (!plugin.isValid() || plugin.pluginId() != QLatin1String("kcm_rainbow_android_apps")
+        || !AndroidApplicationManagement::advertisesAppLink(plugin.rawData())) {
+        return {};
+    }
+    const auto launcher = QStandardPaths::findExecutable(QStringLiteral("lavender-settings"));
+    if (launcher.isEmpty()) {
+        return {};
+    }
+    QProcess process;
+    process.start(launcher, {QStringLiteral("--list")});
+    if (!process.waitForStarted(100) || !process.waitForFinished(1200)) {
+        if (process.state() != QProcess::NotRunning) {
+            process.kill();
+            process.waitForFinished(100);
+        }
+        return {};
+    }
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0
+            && AndroidApplicationManagement::listsAndroidAppsModule(process.readAllStandardOutput()) ? launcher : QString{};
+}
+
 QString permissionsLauncher()
 {
     if (!KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), QStringLiteral("kcm_app-permissions")).isValid()) {
@@ -131,6 +161,33 @@ QUrl managementUrl(const ApplicationIdentity &identity, const KService::Ptr &han
     }
     return {};
 }
+}
+
+AndroidApplicationIdentity resolveAndroidApplicationIdentity(const QString &storageId)
+{
+    const auto service = exactApplication(storageId);
+    if (!service || !service->property<QString>(QStringLiteral("X-Flatpak")).isEmpty()) {
+        return {};
+    }
+    return AndroidApplicationManagement::resolveDesktop(storageId,
+        service->property<bool>(QStringLiteral("X-Rainbow-Android-App")),
+        service->property<QString>(QStringLiteral("X-Rainbow-Android-Profile")),
+        service->property<QString>(QStringLiteral("StartupWMClass")));
+}
+
+bool canOpenAndroidApplicationInfo(const AndroidApplicationIdentity &identity)
+{
+    return identity.isValid() && resolveAndroidApplicationIdentity(identity.storageId) == identity && !androidAppsLauncher().isEmpty();
+}
+
+bool openAndroidApplicationInfo(const AndroidApplicationIdentity &identity)
+{
+    if (!identity.isValid() || resolveAndroidApplicationIdentity(identity.storageId) != identity) {
+        return false;
+    }
+    const auto arguments = AndroidApplicationManagement::appInfoArguments(identity);
+    const auto launcher = androidAppsLauncher();
+    return !arguments.isEmpty() && !launcher.isEmpty() && QProcess::startDetached(launcher, arguments);
 }
 
 ApplicationIdentity resolveApplicationIdentity(const QString &storageId)

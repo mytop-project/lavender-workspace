@@ -221,8 +221,18 @@ QVariantList jumpListActions(KService::Ptr service)
         }
     }
 
+    const auto androidIdentity = KWorkSpace::resolveAndroidApplicationIdentity(service->storageId());
+    const bool nativeAndroidInfo = KWorkSpace::canOpenAndroidApplicationInfo(androidIdentity);
+    if (nativeAndroidInfo) {
+        list << createActionItem(i18n("App Info…"), QStringLiteral("application-vnd.android.package-archive"),
+                                 QStringLiteral("manageAndroidApplicationInfo"), QVariant::fromValue(androidIdentity));
+    }
     const auto &actions = service->actions();
     for (const KServiceAction &action : actions) {
+        // Prefer the shared exact-profile action; retain the existing desktop action when unsupported.
+        if (nativeAndroidInfo && action.name() == QLatin1String("app-info")) {
+            continue;
+        }
         if (action.text().isEmpty()) {
             continue;
         }
@@ -430,6 +440,10 @@ bool handleAppstreamActions(const QString &actionId, const KService::Ptr &servic
 {
     if (!service || !service->isApplication()) {
         return false;
+    }
+    if (actionId == QLatin1String("manageAndroidApplicationInfo")) {
+        const auto identity = argument.value<KWorkSpace::AndroidApplicationIdentity>();
+        return identity.storageId == service->storageId() && KWorkSpace::openAndroidApplicationInfo(identity);
     }
     if (actionId != QLatin1String("manageApplication") && actionId != QLatin1String("manageApplicationPermissions")) {
         return false;

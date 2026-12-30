@@ -98,6 +98,14 @@ jobs:
             done
           done
           test $bad = 0
+      - name: Qualify the installed shared ATL application identity without an installed handler
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install dbus-daemon
+          dnf -y --repofrompath="lavender-local,file://$PWD/repository" --setopt=lavender-local.gpgcheck=0 \
+            install lavender-workspace-devel
+          bash workflow/packaging/fedora45/check-atl-app-info.sh absent
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lavender-fedora-45-x86_64-workspace-${{ steps.source.outputs.version }}

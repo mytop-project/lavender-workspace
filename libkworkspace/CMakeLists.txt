@@ -15,6 +15,8 @@ set(kworkspace_LIB_SRCS kdisplaymanager.cpp
     outputorderwatcher.h
     applicationmanagement.cpp
     applicationmanagement.h
+    androidapplicationmanagement.cpp
+    androidapplicationmanagement_p.h
     flatpakmanagement.cpp
     flatpakmanagement_p.h
    )
