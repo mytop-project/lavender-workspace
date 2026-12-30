@@ -1,0 +1,100 @@
+# Maintainer: Onii Mediaworks
+#
+# Rainbow workspace libraries (librainbow-workspace, librainbow-taskmanager and the
+# com.oniimediaworks.rainbow.{workspace,taskmanager,sessions} QML modules) built from the exact
+# maintained Lavender source commit. The source tarball is a `git archive` of that commit made by
+# ci-source.sh. Nothing is patched, and no stock Alpine source is used.
+#
+# Only these targets are built and only these CMake subdirectories are installed. The full shell
+# and every other plasma-workspace component are not built or packaged.
+pkgname=onii-rainbow-workspace
+pkgver=6.8.4
+# CI rewrites pkgrel in its working copy so every run has a distinct release.
+pkgrel=0
+pkgdesc="Rainbow workspace session and task manager libraries with QML modules"
+url="https://github.com/mytop-project/lavender-workspace"
+arch="x86_64 aarch64"
+license="(LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-or-later AND LGPL-2.0-or-later AND LGPL-2.0-only AND GPL-2.0-or-later AND MIT AND CC0-1.0"
+# The reviewed Alpine build dependency list. The file is the single source; comments start with #.
+makedepends="$(sed -e 's/#.*//' "$startdir/makedepends.txt" | tr '\n' ' ')"
+# What the exported CMake packages find_dependency() on, so a consumer can configure after
+# installing only this -dev package.
+_dev_depends="qt6-qtbase-dev qt6-qtdeclarative-dev kconfig-dev kcoreaddons-dev kitemmodels-dev"
+subpackages="$pkgname-dev"
+source="$pkgname-$pkgver.tar.gz"
+# Built and checked by the Alpine edge workflow instead.
+options="!check"
+
+_targets="kworkspace kworkspaceplugin taskmanager taskmanagerplugin sessionsprivateplugin"
+_subdirs="libkworkspace libtaskmanager components/sessionsprivate"
+_wlr=/usr/share/wlr-protocols/unstable
+
+build() {
+	if [ ! -f "$_wlr/wlr-foreign-toplevel-management-unstable-v1.xml" ]; then
+		error "missing $_wlr/wlr-foreign-toplevel-management-unstable-v1.xml (add its package to makedepends.txt)"
+		return 1
+	fi
+
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=None \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DKDE_INSTALL_LIBDIR=lib \
+		-DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+		-DBUILD_TESTING=OFF \
+		-DINSTALL_SDDM_WAYLAND_SESSION=OFF \
+		-DWITH_X11_SESSION=OFF \
+		-DGLIBC_LOCALE=OFF \
+		-DGLIBC_LOCALE_GEN=OFF \
+		-DMYTOP_EXT_WORKSPACE=ON \
+		-DMYTOP_WLR_PROTOCOLS_DIR="$_wlr"
+
+	# Every target must exist under its exact name. None is skipped or renamed silently.
+	ninja -C build -t targets all | cut -d: -f1 >build/.target-names
+	for t in $_targets; do
+		if ! grep -Fxq "$t" build/.target-names; then
+			error "CMake target '$t' does not exist; similar targets:"
+			grep -E 'kworkspace|taskmanager|sessionsprivate' build/.target-names >&2 || true
+			return 1
+		fi
+	done
+	rm -f build/.target-names
+
+	cmake --build build --target $_targets
+}
+
+package() {
+	# Native per-directory install scripts: only these three subtrees are installed.
+	for d in $_subdirs; do
+		DESTDIR="$pkgdir" cmake -P "build/$d/cmake_install.cmake"
+	done
+
+	# Fail on anything outside the known library, QML and development paths.
+	_unexpected=$(cd "$pkgdir" && find . ! -type d | sed 's|^\./||' | grep -Ev \
+		-e '^usr/lib/librainbow-(workspace|taskmanager)\.so(\.1(\.0\.0)?)?$' \
+		-e '^usr/lib/qt6/qml/com/oniimediaworks/rainbow/(workspace|taskmanager|sessions)/.+' \
+		-e '^usr/include/rainbow-(workspace|taskmanager)/.+' \
+		-e '^usr/lib/cmake/Rainbow(Workspace|TaskManager)/.+' || true)
+	if [ -n "$_unexpected" ]; then
+		error "unexpected installed paths:"
+		printf '%s\n' "$_unexpected" >&2
+		return 1
+	fi
+
+	# Upstream licenses stay with the package.
+	install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSES/*.txt
+}
+
+dev() {
+	pkgdesc="$pkgdesc (headers and CMake packages)"
+	depends="$pkgname=$pkgver-r$pkgrel $_dev_depends"
+	amove \
+		usr/include/rainbow-workspace \
+		usr/include/rainbow-taskmanager \
+		usr/lib/cmake/RainbowWorkspace \
+		usr/lib/cmake/RainbowTaskManager \
+		usr/lib/librainbow-workspace.so \
+		usr/lib/librainbow-taskmanager.so
+}
+
+sha512sums=""

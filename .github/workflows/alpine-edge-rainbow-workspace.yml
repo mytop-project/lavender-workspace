@@ -1,0 +1,97 @@
+name: Alpine edge Rainbow workspace APKs
+# Source qualification only. It never publishes, releases or promotes.
+on:
+  push:
+    branches: [unstable]
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Maintained source commit SHA (a branch or tag also works and is resolved to a commit)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpine-edge-rainbow-workspace-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/unstable' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/review/'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+          path: workflow
+      - name: Archive the exact selected source commit
+        env:
+          SOURCE_INPUT: ${{ inputs.source || github.sha }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C workflow rev-parse HEAD)" = "$WORKFLOW_SHA"
+          # A branch name resolves through the fetched remote branches.
+          ref=$SOURCE_INPUT
+          case "$ref" in main|refs/heads/main|review/*|refs/heads/review/*) echo "Unsupported source branch $ref"; exit 1;; esac
+          if ! git -C workflow rev-parse --verify --quiet --end-of-options "$ref^{commit}" >/dev/null; then
+              ref=origin/$SOURCE_INPUT
+          fi
+          mkdir -p job/in job/out
+          cp -r workflow/packaging job/in/packaging
+          bash workflow/packaging/alpine-edge/ci-source.sh workflow "$ref" "$WORKFLOW_SHA" job/in/source
+          # Keep the requested text, not the origin/ spelling, in the receipt.
+          printf '%s\n' "$SOURCE_INPUT" > job/in/source/source-ref.txt
+      - name: Build both packages in a fresh Alpine edge container
+        id: build
+        env:
+          ARCH: ${{ matrix.arch }}
+          PKGREL: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          . workflow/packaging/alpine-edge/pins.env
+          docker pull --quiet "$ALPINE_IMAGE"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$ALPINE_IMAGE")
+          test "$(docker run --rm "$digest" apk --print-arch)" = "$ARCH"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          docker run --rm \
+            -e ONII_EXPECT_ARCH="$ARCH" -e ONII_PKGREL="$PKGREL" -e ONII_IMAGE_DIGEST="$digest" \
+            -v "$PWD/job/in:/in:ro" -v "$PWD/job/out:/out" \
+            "$digest" sh /in/packaging/alpine-edge/ci-build.sh
+      - name: Qualify against the complete stock Plasma workspace in a second fresh container
+        env:
+          ARCH: ${{ matrix.arch }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD/job/in:/in:ro" -v "$PWD/job/out:/out" \
+            "$IMAGE_DIGEST" sh /in/packaging/alpine-edge/ci-check.sh
+      - name: Keep the qualification output only
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          # Packages, repository index, public job key and receipts. The private key never leaves the container.
+          cp -r job/out/. upload/
+          cp job/in/source/source.env job/in/source/source-ref.txt upload/
+          if grep -rl 'PRIVATE KEY' upload; then echo 'private key material in output' >&2; rm -rf upload; exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: alpine-edge-${{ matrix.arch }}-onii-rainbow-workspace-qualification
+          path: upload/
+          if-no-files-found: error
+          retention-days: 14
