@@ -26,8 +26,6 @@ fi
 apk update
 apk upgrade
 apk add alpine-sdk
-# shellcheck disable=SC2086
-apk add $manifest "plasma-workspace-dev=$ALPINE_PLASMA_WORKSPACE_VERSION"
 
 adduser -D builder
 addgroup builder abuild
@@ -50,7 +48,11 @@ pub=$(find /home/builder/.config/abuild -maxdepth 1 -name '*.rsa.pub' -type f)
 test -f "$pub"
 cp "$pub" /etc/apk/keys/
 
-su builder -c "cd $aports && export REPODEST=/home/builder/packages; abuild -d checksum && abuild -d"
+# Native recipe validation/checksum first, before downloading the full desktop SDK.
+su builder -c "cd $aports && abuild -d checksum"
+# shellcheck disable=SC2086
+apk add $manifest "plasma-workspace-dev=$ALPINE_PLASMA_WORKSPACE_VERSION"
+su builder -c "cd $aports && export REPODEST=/home/builder/packages && abuild -d"
 
 repo=/home/builder/packages/onii/$arch
 ls -l "$repo"

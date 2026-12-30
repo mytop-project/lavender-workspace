@@ -30,6 +30,7 @@ kiconthemes-dev
 kidletime-dev
 kio-dev
 kitemmodels-dev
+kjobwidgets-dev
 knewstuff-dev
 knotifications-dev
 knotifyconfig-dev

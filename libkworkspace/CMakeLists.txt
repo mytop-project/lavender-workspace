@@ -74,7 +74,7 @@ target_link_libraries(kworkspace
         KF6::WindowSystem
         KF6::Service
         KF6::KIOGui
-        KF6::Notifications
+        KF6::JobWidgets
 )
 if(HAVE_APPSTREAMQT)
     target_link_libraries(kworkspace PRIVATE AppStreamQt)

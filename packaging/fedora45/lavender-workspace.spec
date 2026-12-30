@@ -52,6 +52,7 @@ Source1:        lavender-screensaver-bridge
 
 BuildRequires:  wayland-protocols-devel >= 1.42
 BuildRequires:  pkgconfig(wlr-protocols)
+BuildRequires:  cmake(KF6JobWidgets)
 %include %{_sourcedir}/fedora-buildrequires.inc
 
 Requires:       lavender-shell = %{version}-%{release}

@@ -68,7 +68,7 @@ find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
 find_package(QCoro6 REQUIRED COMPONENTS Core)
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
                     Archive Auth CoreAddons Crash DBusAddons Declarative GlobalAccel GuiAddons
-                    Holidays I18n IconThemes IdleTime ItemModels KCMUtils KDED KIO NewStuff
+                    Holidays I18n IconThemes IdleTime ItemModels JobWidgets KCMUtils KDED KIO NewStuff
                     Notifications Package Parts Prison Runner StatusNotifierItem
                     Svg TextEditor TextWidgets Wallet ColorScheme
                     OPTIONAL_COMPONENTS DocTools)
