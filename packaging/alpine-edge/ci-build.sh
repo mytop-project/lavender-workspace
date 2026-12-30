@@ -46,7 +46,8 @@ chown -R builder:builder /home/builder
 # Disposable job key: generated here, trusted only in this container and the qualification
 # container that receives the public half, never uploaded as a private key.
 su builder -c 'abuild-keygen -a -n' >/dev/null
-pub=$(ls /home/builder/.abuild/*.rsa.pub)
+pub=$(find /home/builder/.config/abuild -maxdepth 1 -name '*.rsa.pub' -type f)
+test -f "$pub"
 cp "$pub" /etc/apk/keys/
 
 su builder -c "cd $aports && export REPODEST=/home/builder/packages; abuild -d checksum && abuild -d"
