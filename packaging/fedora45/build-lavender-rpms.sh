@@ -37,7 +37,8 @@ curl --fail --silent --show-error --location --retry 3 \
 printf '%s  %s\n' "$sha256" "$work/stock.src.rpm" | sha256sum --check
 # Extract only the stock spec's dependency declarations. The stock tarball is
 # not extracted, staged, or built.
-(cd "$work" && mkdir srpm && cd srpm && rpm2cpio ../stock.src.rpm | cpio -id --no-absolute-filenames 'plasma-workspace.spec')
+rpm2cpio "$work/stock.src.rpm" | cpio -i --to-stdout '*/plasma-workspace.spec' 'plasma-workspace.spec' > "$work/stock.spec"
+test -s "$work/stock.spec"
 source_archive="$top/SOURCES/lavender-workspace-$version.tar.xz"
 # Commit-bound archive excludes every untracked build artifact and dirty working file.
 git -C "$checkout" archive --format=tar --prefix="lavender-workspace-$version/" "$revision" | xz -T1 -6 > "$source_archive"
@@ -47,7 +48,7 @@ tar -xOf "$source_archive" "lavender-workspace-$version/CMakeLists.txt" > "$work
 git -C "$checkout" show "$revision:CMakeLists.txt" | cmp - "$work/archive-CMakeLists.txt"
 git -C "$checkout" show "$revision:packaging/fedora45/lavender-extras/lavender-screensaver-bridge" > "$top/SOURCES/lavender-screensaver-bridge"
 # The Fedora spec is the single source of the build dependencies.
-grep -E '^BuildRequires:' "$work/srpm/plasma-workspace.spec" > "$top/SOURCES/fedora-buildrequires.inc"
+grep -E '^BuildRequires:' "$work/stock.spec" > "$top/SOURCES/fedora-buildrequires.inc"
 # Inline the dependency list so `dnf builddep --spec` needs no rpmbuild directories.
 sed -e "s/^Version:        .*/Version:        $version/" \
     -e "/^%include .*fedora-buildrequires.inc/{r $top/SOURCES/fedora-buildrequires.inc" -e d -e '}' \
