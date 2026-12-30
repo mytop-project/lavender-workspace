@@ -23,7 +23,7 @@ AndroidApplicationIdentity resolveDesktop(const QString &storageId, bool android
     }
     QString package = launcherId;
     if (profileId != QLatin1String("personal")) {
-        auto suffix = QStringLiteral(".p_") + profileId;
+        QString suffix = QStringLiteral(".p_") + profileId;
         suffix.replace(QLatin1Char('-'), QLatin1Char('_'));
         if (!package.endsWith(suffix)) {
             return {};
