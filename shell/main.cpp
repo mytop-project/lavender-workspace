@@ -159,7 +159,11 @@ int main(int argc, char *argv[])
     // This does not make much sense for plasmashell.
     app.removeLibraryPath(QCoreApplication::applicationDirPath());
 
-    KAboutData aboutData(QStringLiteral("plasmashell"), QString(), QStringLiteral(PROJECT_VERSION), i18n("Plasma Shell"), KAboutLicense::GPL);
+    // Lavender's shell has its own identity (tracker #1036): program lavender-shell, D-Bus name
+    // com.oniimediaworks.lavender-shell (KDBusService: reversed organization domain + application name),
+    // global shortcut component lavender-shell. KDE's org.kde.plasmashell is kept as a short-term alias below.
+    KAboutData aboutData(QStringLiteral("lavender-shell"), QString(), QStringLiteral(PROJECT_VERSION), i18n("Lavender Shell"), KAboutLicense::GPL);
+    aboutData.setOrganizationDomain(QByteArrayLiteral("oniimediaworks.com"));
 
     KAboutData::setApplicationData(aboutData);
     KCrash::initialize();
@@ -241,7 +245,8 @@ int main(int argc, char *argv[])
                 }
                 configGroup.writeEntry("SceneGraphBackend", "software", writeFlags);
                 configGroup.sync();
-                QProcess::startDetached(QStringLiteral("plasmashell"), app.arguments());
+                // Start this shell again, not whatever "plasmashell" is first on PATH (stock Plasma's).
+                QProcess::startDetached(QCoreApplication::applicationFilePath(), app.arguments().mid(1));
             } else {
                 QCoreApplication::setAttribute(Qt::AA_ForceRasterWidgets);
                 QMessageBox::critical(nullptr,
@@ -255,6 +260,16 @@ int main(int argc, char *argv[])
     }
 
     KDBusService service(KDBusService::Unique | KDBusService::StartupOption(replace ? KDBusService::Replace : 0));
+    // Short-term compatibility alias (tracker #1036): stock KDE tools and callers not yet moved to
+    // com.oniimediaworks.lavender-shell still reach this shell's objects through KDE's name. If another
+    // shell already owns it, Lavender keeps running under its own name only.
+    if (QDBusConnection::sessionBus().interface()->registerService(QStringLiteral("org.kde.plasmashell"),
+                                                                   QDBusConnectionInterface::DontQueueService,
+                                                                   QDBusConnectionInterface::DontAllowReplacement)
+            .value()
+        != QDBusConnectionInterface::ServiceRegistered) {
+        qWarning() << "Lavender shell: org.kde.plasmashell is owned by another process; only com.oniimediaworks.lavender-shell is registered";
+    }
 
     corona.init();
     SoftwareRendererNotifier::notifyIfRelevant();

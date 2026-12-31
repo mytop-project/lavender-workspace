@@ -3,7 +3,7 @@
 # This spec builds the exact maintained Lavender source revision, then ships
 # the five workspace pieces under a private prefix:
 #
-#   lavender-shell            plasmashell, lock/logout applet   shell/, applets/lock_logout/
+#   lavender-shell            lavender-shell (plasmashell alias), lock/logout applet   shell/, applets/lock_logout/
 #   lavender-libkworkspace    librainbow-workspace + QML        libkworkspace/, components/sessionsprivate/
 #   lavender-libtaskmanager   librainbow-taskmanager + QML      libtaskmanager/
 #   lavender-kicker-plugin    Rainbow kicker QML module         applets/kicker/
@@ -154,7 +154,9 @@ take() {
     install -d "$lav/$(dirname "$2")"
     cp -a "$stage/usr/$1" "$lav/$2"
 }
-take bin/plasmashell                     bin/plasmashell
+take bin/lavender-shell                  bin/lavender-shell
+# Short-term alias for callers that still start KDE's program name (tracker #1036).
+ln -s lavender-shell "$lav/bin/plasmashell"
 take bin/lavender-adapters-v1            bin/lavender-adapters-v1
 for lib in librainbow-workspace librainbow-taskmanager; do
     for f in "$stage"/usr/lib64/$lib.so*; do
@@ -181,6 +183,10 @@ install -D -m 755 %{SOURCE1} "$lav/libexec/lavender-screensaver-bridge"
 install -d "$lav/share/dbus-1/services"
 printf '[D-BUS Service]\nName=org.freedesktop.ScreenSaver\nExec=%s/libexec/lavender-screensaver-bridge\n' \
     '%{lavender_prefix}' > "$lav/share/dbus-1/services/org.freedesktop.ScreenSaver.service"
+# The shell's own app id (Wayland app_id of its config windows), tracker #1036.
+install -d "$lav/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Lavender Shell\nExec=%s/bin/lavender-shell\nIcon=plasmashell\nNoDisplay=true\nOnlyShowIn=Mytop-Lavender;\n' \
+    '%{lavender_prefix}' > "$lav/share/applications/com.oniimediaworks.lavender-shell.desktop"
 # Where the session script points XDG_CONFIG_DIRS for Lavender-only defaults.
 install -d "$lav/etc/xdg" "$lav/share"
 # Hide the settings pages that only talk to KWin (Lavender has no KWin).
@@ -206,7 +212,7 @@ list() { # list NAME PATH...  (writes %{_builddir}/files-NAME.list)
     name=$1; shift
     { echo "%dir %{lavender_prefix}"; emit "$@"; } | sort -u > %{_builddir}/files-$name.list
 }
-list shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/com/oniimediaworks/rainbow/shell etc/xdg/kdeglobals \
+list shell bin/lavender-shell bin/plasmashell bin/lavender-adapters-v1 lib64/qt6/qml/com/oniimediaworks/rainbow/shell etc/xdg/kdeglobals share/applications/com.oniimediaworks.lavender-shell.desktop \
     lib64/qt6/plugins/plasma/applets/com.oniimediaworks.lavender.lock_logout.so
 echo "%dir %{lavender_prefix}/etc" >> %{_builddir}/files-shell.list
 echo "%dir %{lavender_prefix}/etc/xdg" >> %{_builddir}/files-shell.list
@@ -229,14 +235,15 @@ cat %{_builddir}/files-*.list | grep -v '^%dir' | sort -u > %{_builddir}/owned.l
 diff %{_builddir}/all.list %{_builddir}/owned.list
 
 %check
-test -x %{buildroot}%{lavender_prefix}/bin/plasmashell
+test -x %{buildroot}%{lavender_prefix}/bin/lavender-shell
+test "$(readlink %{buildroot}%{lavender_prefix}/bin/plasmashell)" = lavender-shell
 test -x %{buildroot}%{lavender_prefix}/libexec/lavender-screensaver-bridge
 python3 -m py_compile %{buildroot}%{lavender_prefix}/libexec/lavender-screensaver-bridge
 find %{buildroot} -name __pycache__ -prune -exec rm -rf {} +
 test -r %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
 grep -Fx lavender-adapters-v1 %{buildroot}%{lavender_prefix}/bin/lavender-adapters-v1
 # The shell and every plugin find the Rainbow libraries through RUNPATH, never LD_LIBRARY_PATH.
-for f in %{buildroot}%{lavender_prefix}/bin/plasmashell $(find %{buildroot}%{lavender_prefix}/lib64/qt6 -name '*.so'); do
+for f in %{buildroot}%{lavender_prefix}/bin/lavender-shell $(find %{buildroot}%{lavender_prefix}/lib64/qt6 -name '*.so'); do
     if readelf -d "$f" | grep -q 'NEEDED.*librainbow-'; then
         readelf -d "$f" | grep -E '(RUNPATH|RPATH).*\[%{lavender_prefix}/%{_lib}\]' >/dev/null ||
             { echo "no RUNPATH to %{lavender_prefix}/%{_lib}: $f" >&2; exit 1; }

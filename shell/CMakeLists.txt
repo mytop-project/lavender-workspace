@@ -65,6 +65,9 @@ endif()
 kconfig_add_kcfg_files(plasma_shell_SRCS ../kcms/colors/colorssettings.kcfgc GENERATE_MOC)
 
 add_executable(plasmashell)
+# Lavender's shell program (tracker #1036). The CMake target keeps KDE's name so the source stays close to upstream;
+# the spec installs a plasmashell symlink as a short-term alias.
+set_target_properties(plasmashell PROPERTIES OUTPUT_NAME lavender-shell)
 
 ecm_add_qml_module(plasmashell
     URI "com.oniimediaworks.rainbow.shell"
