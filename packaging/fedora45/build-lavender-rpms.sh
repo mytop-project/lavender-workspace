@@ -137,6 +137,11 @@ else
 fi
 printf 'source-version %s\nlavender-workspace-source %s\nsource-archive-sha256 %s\nfedora-repositories %s\nqt-lockstep-variable %s\n' \
     "$version" "$revision" "$source_sha" "$expected_repos" "$qt_series_var" > "$repository/source-revisions.txt"
+# Provenance in the log and the run summary, so a pin can be written without downloading the artifact.
+cat "$repository/source-revisions.txt"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    { echo '```'; cat "$repository/source-revisions.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+fi
 for rpm in "$repository"/*.rpm; do
     test "$(rpm -qp --qf '%{URL}' "$rpm")" = "https://github.com/$GITHUB_REPOSITORY/tree/$revision"
 done
